@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Added:
+
+- **`wasm32-unknown-emscripten`**. The amalgamation's window backends do not
+  compile there, so the build defines `CUI_NO_APP` and links neither X11,
+  `dl`, nor `m` (emscripten provides libc). The software rasterizer stays in.
+  Any other `wasm32` target is refused: `wasm32-unknown-unknown` has no libc
+  for this C file. The `app` feature is ignored on emscripten, with a warning.
+
 0.1.3 shipped a batch of generated declarations that no caller could use
 correctly. All of them came from `scripts/gen_ffi.py`, and none could be
 seen by the tests (`tests/link.rs` took its parameter types from the Rust

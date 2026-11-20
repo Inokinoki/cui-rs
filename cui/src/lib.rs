@@ -71,6 +71,10 @@
 //! live on their own thread), so it is neither `Send` nor `Sync`. This crate
 //! binds CUI's own window layer (`cui_app_*`); see `cui-sys` for the raw
 //! FFI, including the renderer SPI for bringing your own window.
+//!
+//! `wasm32-unknown-emscripten` has no window backend. [`Context`] draws one
+//! frame with the software rasterizer and returns an RGBA buffer. `App` and
+//! `file_dialog` are not part of that build.
 
 #![deny(missing_docs)]
 #![deny(rustdoc::broken_intra_doc_links)]
@@ -91,17 +95,20 @@ mod test_support;
 pub use arena::Arena;
 pub use draw::*;
 pub use ext::{
-    date_from_days, date_to_days, date_today, file_dialog, http_method_name, http_reason, key_name,
-    log_get, query_op_name,
+    date_from_days, date_to_days, date_today, http_method_name, http_reason, key_name, log_get,
+    query_op_name,
 };
+#[cfg(not(target_arch = "wasm32"))]
+pub use ext::file_dialog;
 pub use icons::*;
 pub use opts::*;
 pub use opts2::*;
 pub use types::*;
 
 use cui_sys as ffi;
-use core::ffi::{c_char, c_void};
+use core::ffi::{c_char, c_int, c_void};
 use core::marker::PhantomData;
+#[cfg(not(target_arch = "wasm32"))]
 use core::ptr;
 
 /// Prepares `value`'s buffer for an in-place edit by CUI.
@@ -177,6 +184,7 @@ pub const CUI_VERSION: &str = cui_sys::CUI_VERSION_STRING;
 
 // ----------------------------------------------------------------- App layer
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Window and event loop description (C's `cui_app_desc`). Unset fields use
 /// CUI's defaults (title "CUI", 1080×720, min 360×280, OpenGL when available).
 #[derive(Clone, Debug, Default)]
@@ -285,6 +293,7 @@ fn digits_at_most(b: &[u8], mut i: usize) -> Result<usize, &'static str> {
     Ok(i)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// A native window with an event loop and a renderer (C's `cui_app`).
 ///
 /// The classic loop, matching C:
@@ -312,6 +321,7 @@ pub struct App {
     arena: Arena,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Drop for App {
     /// Destroys the window, the GL context and the CUI context, so an early
     /// return or a panic in a manual `new`/`frame` loop does not leak them.
@@ -324,6 +334,7 @@ impl Drop for App {
 // No `Send` for App: the raw pointer already keeps it on its thread, and a
 // window cannot be destroyed from the thread that did not create it.
 
+#[cfg(not(target_arch = "wasm32"))]
 impl App {
     /// Creates the window. Returns `None` when CUI could not (no display, no
     /// GL/software fallback, ...), like a `NULL` from `cui_app_create`.
@@ -488,11 +499,210 @@ impl App {
     }
 }
 
+// --------------------------------------------------------------- Headless context
+
+/// A windowless CUI context drawn by the software rasterizer.
+///
+/// This is the wasm target (`wasm32-unknown-emscripten`): CUI has no window
+/// backend there. Create a context, feed it input, build a frame, and copy
+/// the RGBA pixels to a canvas. The same type runs on desktop, for tests and
+/// offscreen rendering.
+///
+/// One thread only. Strings passed to widgets live in the frame arena until
+/// [`Context::render`] returns, which is when the rasterizer reads them.
+///
+/// ```no_run
+/// # use cui::Context;
+/// let mut ctx = Context::new(960., 600., 1.).unwrap();
+/// let (w, h, rgba) = ctx.frame(1. / 60., |ui| {
+///     ui.heading("Hello", 2);
+/// }).unwrap();
+/// let _ = (w, h, rgba.len());
+/// ```
+pub struct Context {
+    ctx: *mut ffi::cui_ctx,
+    sw: *mut c_void,
+    arena: Arena,
+    in_frame: bool,
+}
+
+fn viewport_ok(width: f32, height: f32, scale: f32) -> bool {
+    const MAX_PX: f32 = 16384.;
+    width.is_finite()
+        && height.is_finite()
+        && scale.is_finite()
+        && width > 0.
+        && height > 0.
+        && scale > 0.
+        && width <= MAX_PX
+        && height <= MAX_PX
+        && scale <= 8.
+        && width * scale <= MAX_PX
+        && height * scale <= MAX_PX
+}
+
+impl Drop for Context {
+    fn drop(&mut self) {
+        if self.in_frame {
+            unsafe { ffi::cui_end_frame(self.ctx) }
+        }
+        unsafe {
+            ffi::cui_destroy(self.ctx);
+            ffi::cui_sw_destroy(self.sw);
+        }
+    }
+}
+
+impl Context {
+    /// Software-rendered context. `width` and `height` are logical points;
+    /// `scale` is the DPI scale (1.0, or 2.0 for a dense canvas). `None` when
+    /// the size is not finite and positive, or when CUI cannot create the context.
+    pub fn new(width: f32, height: f32, scale: f32) -> Option<Context> {
+        if !viewport_ok(width, height, scale) {
+            return None;
+        }
+        let sw = unsafe { ffi::cui_sw_create() };
+        if sw.is_null() {
+            return None;
+        }
+        // One thread. Emscripten's pthread_create fails without `-pthread`,
+        // and the rasterizer already falls back; skipping the attempt keeps
+        // the frame on the browser's main thread.
+        unsafe { ffi::cui_sw_set_threads(sw, 1) };
+        let desc = ffi::cui_ctx_desc {
+            renderer: unsafe { ffi::cui_sw_iface(sw) },
+            ..ffi::cui_ctx_desc::default()
+        };
+        let ctx = unsafe { ffi::cui_create(&desc) };
+        if ctx.is_null() {
+            unsafe { ffi::cui_sw_destroy(sw) };
+            return None;
+        }
+        unsafe { ffi::cui_set_viewport(ctx, width, height, scale) };
+        Some(Context { ctx, sw, arena: Arena::new(), in_frame: false })
+    }
+
+    /// Changes the viewport. `false` leaves the previous size in place.
+    pub fn resize(&mut self, width: f32, height: f32, scale: f32) -> bool {
+        if !viewport_ok(width, height, scale) {
+            return false;
+        }
+        unsafe { ffi::cui_set_viewport(self.ctx, width, height, scale) };
+        true
+    }
+
+    /// Pointer moved, in logical points of the viewport.
+    pub fn mouse_move(&mut self, x: f32, y: f32) {
+        unsafe { ffi::cui_input_mouse_move(self.ctx, x, y) }
+    }
+
+    /// A mouse button went down or up.
+    pub fn mouse_button(&mut self, button: MouseButton, down: bool) {
+        unsafe { ffi::cui_input_mouse_button(self.ctx, button.to_ffi() as u32 as c_int, down) }
+    }
+
+    /// The pointer left the viewport.
+    pub fn mouse_leave(&mut self) {
+        unsafe { ffi::cui_input_mouse_leave(self.ctx) }
+    }
+
+    /// Scroll, in lines. Positive `dy` scrolls up, matching CUI.
+    pub fn scroll(&mut self, dx: f32, dy: f32) {
+        unsafe { ffi::cui_input_scroll(self.ctx, dx, dy) }
+    }
+
+    /// A key went down or up.
+    pub fn key(&mut self, key: Key, down: bool, mods: Mods) {
+        unsafe { ffi::cui_input_key(self.ctx, key.to_ffi() as u32 as c_int, down, mods.0) }
+    }
+
+    /// UTF-8 text from the platform's text input. Copied during the call.
+    pub fn text(&mut self, utf8: &str) {
+        let s = cstring(utf8);
+        unsafe { ffi::cui_input_text(self.ctx, s.as_ptr() as *const c_char) }
+    }
+
+    /// The canvas gained or lost focus.
+    pub fn focus(&mut self, focused: bool) {
+        unsafe { ffi::cui_input_focus(self.ctx, focused) }
+    }
+
+    /// True while something animates or input is still settling.
+    pub fn needs_redraw(&self) -> bool {
+        unsafe { ffi::cui_needs_redraw(self.ctx) }
+    }
+
+    /// Seconds until CUI wants another frame. Negative means "only on input".
+    pub fn next_wakeup(&self) -> f32 {
+        unsafe { ffi::cui_next_wakeup(self.ctx) }
+    }
+
+    /// Starts a frame. `dt` is seconds since the previous frame. Input methods
+    /// apply to the frame that [`Context::begin`] opens. A previous frame that
+    /// was begun and not [`Context::render`]ed is ended first.
+    pub fn begin(&mut self, dt: f32) {
+        if self.in_frame {
+            unsafe { ffi::cui_end_frame(self.ctx) };
+            self.arena.reset();
+            self.in_frame = false;
+        }
+        unsafe { ffi::cui_begin_frame(self.ctx, dt) };
+        self.in_frame = true;
+    }
+
+    /// The UI for the current frame. Call [`Context::begin`] first.
+    pub fn ui(&mut self) -> Ui<'_> {
+        Ui::new(self.ctx, &self.arena)
+    }
+
+    /// Ends the frame and rasterizes it. RGBA8, rows top to bottom, no padding.
+    /// `None` when there is no finished frame or the pixel buffer would overflow.
+    pub fn render(&mut self) -> Option<(u32, u32, Vec<u8>)> {
+        if self.in_frame {
+            unsafe { ffi::cui_end_frame(self.ctx) };
+            self.in_frame = false;
+        }
+        let dd = unsafe { ffi::cui_get_draw_data(self.ctx) };
+        if dd.is_null() {
+            self.arena.reset();
+            return None;
+        }
+        let (w, h) = unsafe { ((*dd).width_px, (*dd).height_px) };
+        if w <= 0 || h <= 0 || w > 1 << 15 || h > 1 << 15 {
+            self.arena.reset();
+            return None;
+        }
+        let len = (w as usize).checked_mul(h as usize)?.checked_mul(4)?;
+        let stride = w.checked_mul(4)?;
+        let mut buf = vec![0u8; len];
+        unsafe {
+            ffi::cui_sw_render(
+                self.sw,
+                dd,
+                buf.as_mut_ptr() as *mut c_void,
+                w,
+                h,
+                stride,
+                0, // CUI_SW_RGBA
+            );
+        }
+        self.arena.reset();
+        Some((w as u32, h as u32, buf))
+    }
+
+    /// [`Context::begin`], then `frame`, then [`Context::render`].
+    pub fn frame(&mut self, dt: f32, frame: impl FnOnce(&mut Ui)) -> Option<(u32, u32, Vec<u8>)> {
+        self.begin(dt);
+        frame(&mut self.ui());
+        self.render()
+    }
+}
+
 // ------------------------------------------------------------------ Ui handle
 
-/// The UI context for one frame. Obtained from [`App::ui`]; all components
-/// are methods on it. Child handles handed to closures share the same
-/// context and arena.
+/// The UI context for one frame. Obtained from [`Context::ui`]; on desktop,
+/// `App::ui` is the windowed equivalent. All components are methods on it.
+/// Child handles handed to closures share the same context and arena.
 pub struct Ui<'a> {
     pub(crate) ctx: *mut ffi::cui_ctx,
     pub(crate) arena: &'a Arena,
@@ -1472,5 +1682,43 @@ mod soundness_regressions {
             assert!(!ui.emoji_font_load_memory(&[]));
             assert!(!ui.emoji_font_load_memory(&[0u8; 16]));
         });
+    }
+}
+
+#[cfg(test)]
+mod context_tests {
+    use super::*;
+
+    #[test]
+    fn rejects_a_viewport_that_cannot_be_a_buffer() {
+        assert!(Context::new(0., 10., 1.).is_none());
+        assert!(Context::new(10., f32::NAN, 1.).is_none());
+        assert!(Context::new(16000., 16000., 2.).is_none());
+    }
+
+    #[test]
+    fn renders_an_rgba_frame_and_takes_input() {
+        let mut ctx = Context::new(80., 48., 1.).expect("context");
+        assert!(!ctx.resize(0., 1., 1.));
+        assert!(ctx.resize(80., 48., 2.));
+        ctx.mouse_move(8., 8.);
+        ctx.mouse_button(MouseButton::Left, true);
+        ctx.scroll(0., 1.);
+        ctx.key(Key::A, true, Mods::default());
+        ctx.text("a");
+        ctx.focus(true);
+        let (w, h, px) = ctx
+            .frame(1. / 60., |ui| {
+                ui.button("OK");
+            })
+            .expect("pixels");
+        assert!(w > 0 && h > 0);
+        assert_eq!(px.len(), w as usize * h as usize * 4);
+        assert!(px.chunks(4).any(|p| p[3] == 255), "the clear or the button writes opaque pixels");
+        let _ = ctx.needs_redraw();
+        let _ = ctx.next_wakeup();
+        ctx.mouse_button(MouseButton::Left, false);
+        ctx.mouse_leave();
+        assert!(ctx.frame(1. / 60., |_| {}).is_some());
     }
 }

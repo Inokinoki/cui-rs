@@ -174,16 +174,28 @@ plus SDL2/GLFW builds upstream. This crate compiles and links:
   `cui-sys/build.rs` defines `_DARWIN_C_SOURCE` as well — without it the SDK's
   `netinet/ip.h` cannot see the BSD types (`u_char`, `u_int`) that the
   `Cocoa → PrintCore → CUPS` include chain pulls in.
+- **WebAssembly**: `wasm32-unknown-emscripten`, with `emcc` on `PATH`. CUI has
+  no wasm window backend, so the build defines `CUI_NO_APP` and does not link
+  X11. [`Context`](cui/src/lib.rs) draws with the software rasterizer into an
+  RGBA buffer (one thread; emscripten's `pthread_create` is a failing stub
+  unless you link `-pthread` yourself). `App` and `file_dialog` are absent.
+  `wasm32-unknown-unknown` has no libc for the amalgamation, so that target
+  is refused with a pointer at emscripten.
+
+```sh
+rustup target add wasm32-unknown-emscripten
+cargo build -p cui-rs --target wasm32-unknown-emscripten --example canvas
+```
 
 Features map to the C macros: `default-fonts` (Inter/Geist/Lucide embedded),
 `stb-image` (PNG/JPEG loading), `app` (window layer; off = bring your own
-window), `text-shaping` (Arabic shaping + bidi).
+window; ignored on wasm), `text-shaping` (Arabic shaping + bidi).
 
 ## Examples
 
 All 12 upstream examples have Rust twins in [`cui/examples/`](cui/examples):
 `hello`, `todo`, `settings`, `notes`, `dashboard`, `mail`, `finance`,
-`music`, `tracker`, `assistant`, `caffeine` and the **component gallery** —
+`music`, `tracker`, `assistant`, `caffeine`, a headless `canvas` frame, and the **component gallery** —
 line-for-line ports of the C originals, each verified by the CI smoke test
 (every example runs for a few seconds under Xvfb; a crash or an early exit
 fails the build, and screenshots are uploaded as artifacts).

@@ -175,6 +175,29 @@ fn main() {
                 println!("cargo:rustc-link-lib=dylib={lib}");
             }
         }
+        // No Win32, Cocoa, X11, SDL2 or GLFW backend exists for wasm. The
+        // software rasterizer sits above `#ifndef CUI_NO_APP` and draws into
+        // a pixel buffer; emscripten supplies the libc that rasterizer needs
+        // (`wasm32-unknown-unknown` has none). pthread_create stays unresolved
+        // until the final emscripten link, which provides a stub that fails,
+        // and the rasterizer then runs on one thread.
+        t if t.contains("wasm32") => {
+            if !t.contains("emscripten") {
+                panic!(
+                    "cui-sys cannot compile {t}: the C amalgamation needs a libc, and CUI has no \
+                     wasm window backend.\n\
+                     Use --target wasm32-unknown-emscripten with emcc on PATH. That build defines \
+                     CUI_NO_APP; draw with cui_create / cui_sw_render (cui::Context in the safe crate)."
+                );
+            }
+            b.define("CUI_NO_APP", None);
+            if cfg!(feature = "app") {
+                println!(
+                    "cargo:warning=wasm32-unknown-emscripten ignores the `app` feature: no window \
+                     backend, cui_app_* is not linked"
+                );
+            }
+        }
         // Linux/BSD (X11 backend; SDL2/GLFW builds are not wired up here yet).
         _ => {
             // X11 is only the window backend's (cui_app_*, compiled out

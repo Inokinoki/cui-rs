@@ -1,8 +1,9 @@
 //! Per-frame string arena: turns `&str` into NUL-terminated C strings and
 //! pointer arrays without per-call allocation.
 //!
-//! The arena is cleared by [`App::frame`](crate::App::frame) after CUI has
-//! presented the previous frame, so every pointer it hands out stays valid
+//! The arena is cleared by [`Context::frame`](crate::Context::frame) after the
+//! software rasterizer has read it, and by `App::frame` on desktop after CUI
+//! has presented the previous frame, so every pointer it hands out stays valid
 //! for exactly one frame — which is all an immediate-mode call needs.
 //!
 //! Storage is a list of chunks that are never moved or resized: when the
@@ -12,7 +13,7 @@
 //!
 //! Methods take `&self` with an `UnsafeCell` because every `Ui` handle in a
 //! frame shares one arena. This is sound: the arena is only reachable from
-//! `App`/`Ui`, which are confined to the UI thread (the arena itself is
+//! `App`/`Context`/`Ui`, which are confined to the UI thread (the arena itself is
 //! neither `Send` nor `Sync`), and accesses are strictly sequential within a
 //! frame.
 

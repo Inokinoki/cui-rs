@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Added:
+
+- **`Context`**: a windowless software-rendered context. `frame` returns an
+  RGBA buffer. This is the wasm entry point (`wasm32-unknown-emscripten`);
+  the same type runs on desktop. Input is `mouse_move`, `mouse_button`,
+  `scroll`, `key`, `text`, and `focus`. The rasterizer is forced to one
+  thread. `App` and `file_dialog` are not compiled for `wasm32`.
+
 Needs the matching unreleased `cui-sys` (publish `cui-sys` first). Soundness fixes —
 each was reachable from safe code — plus the follow-through for the
 corrected `cui-sys` signatures (see its changelog).

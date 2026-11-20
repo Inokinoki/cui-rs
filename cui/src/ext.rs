@@ -452,6 +452,7 @@ impl<'a> crate::Ui<'a> {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// A native file dialog (C's `cui_app_file_dialog`). Blocking; returns the
 /// chosen path when the user confirms. On Linux this uses zenity or kdialog
 /// when installed. Callable from a frame closure: like C's `NULL` app, it

@@ -243,9 +243,10 @@ impl<'a> crate::Ui<'a> {
     /// A custom-painted area (C's `cui_canvas`). The `paint` function runs
     /// after layout with the surface to draw on and the (copied) `data`.
     /// `T` must be plain copyable data, as CUI snapshots it, and `'static`:
-    /// `paint` runs when the frame is rendered, inside the next
-    /// [`App::frame`](crate::App::frame), after anything `data` could borrow
-    /// from this frame may be gone. Copy what the painter needs into `T`
+    /// `paint` runs when the frame is rendered, inside
+    /// [`Context::render`](crate::Context::render) or the next `App::frame`
+    /// on desktop, after anything `data` could borrow from this frame may be
+    /// gone. Copy what the painter needs into `T`
     /// (an array, indices into state the painter can reach).
     ///
     /// # Panics

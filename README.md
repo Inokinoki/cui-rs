@@ -195,6 +195,13 @@ python3 -m http.server 8000
 # open http://127.0.0.1:8000/cui/examples/canvas.html
 ```
 
+`rustup target add` installs the target into rustup's own toolchain, so the
+`cargo` *and* `rustc` that run must be that toolchain's. When another Rust is
+ahead of it on `PATH` (Homebrew's `rust`, a distro package), the build fails
+with `can't find crate for core` although the target is installed; `cui-sys`
+then reports the sysroot of the `rustc` it is running. Put rustup's toolchain
+first: `PATH="$(dirname "$(rustup which cargo)"):$PATH" cargo build …`.
+
 Features map to the C macros: `default-fonts` (Inter/Geist/Lucide embedded),
 `stb-image` (PNG/JPEG loading), `app` (window layer; off = bring your own
 window; ignored on wasm), `text-shaping` (Arabic shaping + bidi).

@@ -9,6 +9,10 @@ Added:
   `dl`, nor `m` (emscripten provides libc). The software rasterizer stays in.
   Any other `wasm32` target is refused: `wasm32-unknown-unknown` has no libc
   for this C file. The `app` feature is ignored on emscripten, with a warning.
+- `build.rs` reports the sysroot of the `rustc` in use when it has no
+  standard library for the target. rustc's own advice there ("consider
+  `rustup target add`") is a dead end when another Rust is ahead of rustup's
+  on `PATH`: the target is installed, just not for that `rustc`.
 
 0.1.3 shipped a batch of generated declarations that no caller could use
 correctly. All of them came from `scripts/gen_ffi.py`, and none could be

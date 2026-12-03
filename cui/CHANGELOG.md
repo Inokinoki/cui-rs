@@ -4,11 +4,19 @@
 
 Added:
 
+- **`Canvas` & `CanvasDesc`** (`wasm32-unknown-emscripten`): mounts a CUI app
+  directly onto an HTML `<canvas>` (`Canvas::run` / `Canvas::mount`). Blits
+  dirty rectangles via Canvas 2D `putImageData` using CUI's incremental
+  software rasterizer, paces frames via `requestAnimationFrame` / `next_wakeup`
+  (idle at 0% CPU), and wires HiDPI `ResizeObserver`, pointer/wheel/keyboard/
+  text/clipboard input, cursor changes, `prefers-color-scheme`, and browser
+  emoji rendering. `cui/examples/canvas.rs` + `cui/examples/canvas.html`
+  demonstrate an interactive app in a browser canvas.
 - **`Context`**: a windowless software-rendered context. `frame` returns an
-  RGBA buffer. This is the wasm entry point (`wasm32-unknown-emscripten`);
-  the same type runs on desktop. Input is `mouse_move`, `mouse_button`,
-  `scroll`, `key`, `text`, and `focus`. The rasterizer is forced to one
-  thread. `App` and `file_dialog` are not compiled for `wasm32`.
+  RGBA buffer. Runs on desktop and `wasm32-unknown-emscripten`. Input is
+  `mouse_move`, `mouse_button`, `scroll`, `key`, `text`, and `focus`. The
+  rasterizer is forced to one thread. `App` and `file_dialog` are not compiled
+  for `wasm32`.
 
 Needs the matching unreleased `cui-sys` (publish `cui-sys` first). Soundness fixes —
 each was reachable from safe code — plus the follow-through for the

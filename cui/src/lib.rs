@@ -72,8 +72,9 @@
 //! binds CUI's own window layer (`cui_app_*`); see `cui-sys` for the raw
 //! FFI, including the renderer SPI for bringing your own window.
 //!
-//! `wasm32-unknown-emscripten` has no window backend. [`Context`] draws one
-//! frame with the software rasterizer and returns an RGBA buffer. `App` and
+//! `wasm32-unknown-emscripten` has no native window backend. Mount an
+//! interactive UI on an HTML `<canvas>` with `Canvas` (`CanvasDesc`), or use
+//! [`Context`] directly to draw frames into RGBA buffers. `App` and
 //! `file_dialog` are not part of that build.
 
 #![deny(missing_docs)]
@@ -83,6 +84,8 @@
 mod types;
 
 mod arena;
+#[cfg(target_os = "emscripten")]
+mod canvas;
 mod draw;
 mod ext;
 mod gen_safe;
@@ -93,6 +96,8 @@ mod opts2;
 mod test_support;
 
 pub use arena::Arena;
+#[cfg(target_os = "emscripten")]
+pub use canvas::{Canvas, CanvasDesc};
 pub use draw::*;
 pub use ext::{
     date_from_days, date_to_days, date_today, http_method_name, http_reason, key_name, log_get,
@@ -219,7 +224,7 @@ pub struct AppDesc<'a> {
     pub app_id: Option<&'a str>,
 }
 
-fn cstring(s: &str) -> Vec<u8> {
+pub(crate) fn cstring(s: &str) -> Vec<u8> {
     assert!(!s.contains('\0'), "CUI strings must not contain NUL bytes: {s:?}");
     let mut v = Vec::with_capacity(s.len() + 1);
     v.extend_from_slice(s.as_bytes());
@@ -526,7 +531,7 @@ pub struct Context {
     in_frame: bool,
 }
 
-fn viewport_ok(width: f32, height: f32, scale: f32) -> bool {
+pub(crate) fn viewport_ok(width: f32, height: f32, scale: f32) -> bool {
     const MAX_PX: f32 = 16384.;
     width.is_finite()
         && height.is_finite()
@@ -711,7 +716,7 @@ pub struct Ui<'a> {
 // The context is not thread safe (like C's cui_ctx); Ui wraps a raw pointer,
 // so it is !Send and !Sync already.
 impl<'a> Ui<'a> {
-    fn new(ctx: *mut ffi::cui_ctx, arena: &'a Arena) -> Ui<'a> {
+    pub(crate) fn new(ctx: *mut ffi::cui_ctx, arena: &'a Arena) -> Ui<'a> {
         Ui { ctx, arena }
     }
 

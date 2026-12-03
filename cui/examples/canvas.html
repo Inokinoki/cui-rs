@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CUI Canvas</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f1115;
+      color: #e5e7eb;
+      font: 14px/1.5 system-ui, -apple-system, sans-serif;
+    }
+    #canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    #status {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      text-align: center;
+      pointer-events: none;
+    }
+    #status[hidden] { display: none; }
+    #status pre {
+      text-align: left;
+      background: #1a1d24;
+      padding: 12px 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      pointer-events: auto;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <div id="status">Loading WebAssembly…</div>
+  <script>
+    (async () => {
+      const status = document.getElementById("status");
+      const params = new URLSearchParams(location.search);
+      const explicit = params.get("src");
+      const candidates = explicit ? [explicit] : [
+        "./canvas.js",
+        "../../target/wasm32-unknown-emscripten/release/examples/canvas.js",
+        "../../target/wasm32-unknown-emscripten/debug/examples/canvas.js"
+      ];
+
+      let chosen = null;
+      for (const url of candidates) {
+        try {
+          const r = await fetch(url, { method: "HEAD" });
+          if (r.ok) { chosen = url; break; }
+        } catch (_) {}
+      }
+
+      if (!chosen) {
+        status.innerHTML =
+          '<div><p>Could not find <code>canvas.js</code>. Build the example first:</p>' +
+          '<pre>cargo build -p cui-rs --target wasm32-unknown-emscripten --example canvas</pre></div>';
+        return;
+      }
+
+      window.Module = {
+        onRuntimeInitialized() {
+          status.hidden = true;
+        },
+        printErr(text) {
+          console.error(text);
+        }
+      };
+
+      const s = document.createElement("script");
+      s.src = chosen;
+      s.onerror = () => {
+        status.hidden = false;
+        status.textContent = "Failed to load " + chosen;
+      };
+      document.body.appendChild(s);
+    })();
+  </script>
+</body>
+</html>

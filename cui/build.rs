@@ -26,6 +26,15 @@ fn main() {
             println!("cargo:rustc-cfg={name}");
         }
     }
+
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("emscripten") {
+        cc::Build::new()
+            .file("src/web_canvas.c")
+            .flag_if_supported("-std=c99")
+            .compile("cui_web_canvas");
+        println!("cargo:rerun-if-changed=src/web_canvas.c");
+    }
+    println!("cargo:rerun-if-changed=build.rs");
 }
 
 /// The compiled CUI version from cui-sys's links metadata. Modern cargo

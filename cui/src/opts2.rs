@@ -958,7 +958,8 @@ impl Command<'_> {
     }
 }
 
-/// Options for [`file_dialog`](crate::file_dialog) (C's `cui_file_dialog_opts`).
+/// Options for the desktop file dialog (`file_dialog`; C's `cui_file_dialog_opts`).
+/// The dialog function is omitted on wasm, where CUI has no window backend.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FileDialog<'a> {
     /// Which dialog to open.
@@ -973,6 +974,7 @@ pub struct FileDialog<'a> {
     pub default_name: Option<&'a str>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl FileDialog<'_> {
     pub(crate) fn flatten(&self, a: &Arena) -> ffi::cui_file_dialog_opts {
         ffi::cui_file_dialog_opts {

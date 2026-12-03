@@ -725,8 +725,10 @@ def main():
             return "scope"
         return None
 
-    # map manifest entry -> method name (avoid collisions with hand-written methods)
-    hand_methods = set(re.findall(r"pub fn (\w+)\(", (ROOT / "cui/src/lib.rs").read_text()))
+    # map manifest entry -> method name (avoid collisions with hand-written Ui methods)
+    lib_src = (ROOT / "cui/src/lib.rs").read_text()
+    ui_impl = lib_src[lib_src.index("impl<'a> Ui<'a>"):]
+    hand_methods = set(re.findall(r"pub fn (\w+)\(", ui_impl))
     hand_methods |= set(re.findall(r"pub fn (\w+)\(", (ROOT / "cui/src/ext.rs").read_text()))
     hand_methods |= {"canvas", "state", "split", "split_next", "sheet", "menu", "context_menu",
                      "user_menu", "command_palette", "reasoning", "tool_call", "agent_plan",
@@ -1161,9 +1163,9 @@ def main():
     ]
     for name, types, ret in decls:
         arrow = f" -> {ret}" if ret else ""
-        # cui_app_* is compiled out under CUI_NO_APP (the `app` feature off)
+        # cui_app_* is compiled out under CUI_NO_APP (`app` off, or wasm32)
         if name.startswith("cui_app_"):
-            link.append('    #[cfg(feature = "app")]')
+            link.append('    #[cfg(all(feature = "app", not(target_arch = "wasm32")))]')
         link.append(f"    let _: unsafe extern \"C\" fn({', '.join(types)}){arrow} = {name};")
     link.append("}")
     (ROOT / "cui-sys/tests").mkdir(exist_ok=True)

@@ -120,34 +120,34 @@ fn every_extern_symbol_resolves() {
     let _: unsafe extern "C" fn(*mut cui_ctx, *const c_char, *const cui_series, c_int, *const cui_chart_opts) = cui_bar_chart_ex;
     let _: unsafe extern "C" fn(*mut cui_ctx, *const c_char, *const f32, *const *const c_char, c_int, *const cui_chart_opts) = cui_donut_chart_ex;
     let _: unsafe extern "C" fn(*mut cui_ctx, *const f32, c_int, cui_size, f32, cui_color) = cui_sparkline;
-    #[cfg(feature = "app")]
+    #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
     let _: unsafe extern "C" fn(*const cui_app_desc) -> *mut cui_app = cui_app_create;
-    #[cfg(feature = "app")]
+    #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
     let _: unsafe extern "C" fn(*mut cui_app) = cui_app_destroy;
-    #[cfg(feature = "app")]
+    #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
     let _: unsafe extern "C" fn(*mut cui_app) -> bool = cui_app_frame;
-    #[cfg(feature = "app")]
+    #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
     let _: unsafe extern "C" fn(*mut cui_app) -> *mut cui_ctx = cui_app_ui;
-    #[cfg(feature = "app")]
+    #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
     let _: unsafe extern "C" fn(*const cui_app_desc, Option<extern "C" fn(ui: *mut cui_ctx, user: *mut c_void)>, *mut c_void) -> c_int = cui_app_run;
-    #[cfg(feature = "app")]
+    #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
     let _: unsafe extern "C" fn(*mut cui_app) = cui_app_quit;
-    #[cfg(feature = "app")]
+    #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
     let _: unsafe extern "C" fn(*mut cui_app, *const c_char) = cui_app_set_title;
-    #[cfg(feature = "app")]
+    #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
     let _: unsafe extern "C" fn(*mut cui_app, c_int, c_int) = cui_app_set_size;
-    #[cfg(feature = "app")]
+    #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
     let _: unsafe extern "C" fn(*mut cui_app) -> cui_vec2 = cui_app_size;
-    #[cfg(feature = "app")]
+    #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
     let _: unsafe extern "C" fn(*mut cui_app) -> bool = cui_app_is_software;
-    #[cfg(feature = "app")]
+    #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
     let _: unsafe extern "C" fn(*mut cui_app) -> *mut c_void = cui_app_native_window;
-    #[cfg(feature = "app")]
+    #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
     let _: unsafe extern "C" fn(*mut cui_app) -> *const c_char = cui_app_backend;
     let _: unsafe extern "C" fn(*mut cui_ctx, *mut bool, *const cui_command, c_int) -> c_int = cui_command_palette;
-    #[cfg(feature = "app")]
+    #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
     let _: unsafe extern "C" fn(*const c_char) -> bool = cui_app_open_url;
-    #[cfg(feature = "app")]
+    #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
     let _: unsafe extern "C" fn(*mut cui_app, *mut c_void, c_int, c_int) -> bool = cui_app_screenshot;
     let _: unsafe extern "C" fn(*mut cui_ctx, *const c_char, *const cui_menu_opts) -> bool = cui_menu_begin;
     let _: unsafe extern "C" fn(*mut cui_ctx) = cui_menu_end;
@@ -203,7 +203,7 @@ fn every_extern_symbol_resolves() {
     let _: unsafe extern "C" fn(*mut cui_ctx, cui_rect) = cui_push_clip;
     let _: unsafe extern "C" fn(*mut cui_ctx) = cui_pop_clip;
     let _: unsafe extern "C" fn(*mut cui_ctx) -> *mut cui_theme = cui_theme_get;
-    #[cfg(feature = "app")]
+    #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
     let _: unsafe extern "C" fn(*mut cui_app, *const cui_file_dialog_opts, *mut c_char, usize) -> bool = cui_app_file_dialog;
     let _: unsafe extern "C" fn(*const cui_log_buffer, i32, *mut *const c_char) -> *const cui_log_line = cui_log_get;
     let _: unsafe extern "C" fn(*mut cui_ctx, *const c_char, *mut bool) -> bool = cui_accordion_begin;

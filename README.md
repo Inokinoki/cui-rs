@@ -174,16 +174,43 @@ plus SDL2/GLFW builds upstream. This crate compiles and links:
   `cui-sys/build.rs` defines `_DARWIN_C_SOURCE` as well — without it the SDK's
   `netinet/ip.h` cannot see the BSD types (`u_char`, `u_int`) that the
   `Cocoa → PrintCore → CUPS` include chain pulls in.
+- **WebAssembly**: `wasm32-unknown-emscripten`, with `emcc` on `PATH`. CUI has
+  no native wasm window backend, so `cui-sys` defines `CUI_NO_APP` and does not
+  link X11. In the safe crate, [`Canvas`](cui/src/canvas.rs) (`Canvas::run` /
+  `Canvas::mount`) mounts directly onto an HTML `<canvas>` element — driving
+  `requestAnimationFrame` on demand with CUI's incremental software rasterizer,
+  dirty-rect `putImageData` blitting, HiDPI `ResizeObserver`, pointer/wheel/
+  keyboard/text/clipboard input, cursor updates, `prefers-color-scheme`, and
+  browser emoji rendering — with no extra crates or `emcc` linker flags.
+  [`Context`](cui/src/lib.rs) remains available when you want raw RGBA frames
+  directly (one thread; emscripten's `pthread_create` is a failing stub unless
+  you link `-pthread` yourself). `App` and `file_dialog` are absent.
+  `wasm32-unknown-unknown` has no libc for the amalgamation, so that target is
+  refused with a pointer at emscripten.
+
+```sh
+rustup target add wasm32-unknown-emscripten
+cargo build -p cui-rs --release --target wasm32-unknown-emscripten --example canvas
+python3 -m http.server 8000
+# open http://127.0.0.1:8000/cui/examples/canvas.html
+```
+
+`rustup target add` installs the target into rustup's own toolchain, so the
+`cargo` *and* `rustc` that run must be that toolchain's. When another Rust is
+ahead of it on `PATH` (Homebrew's `rust`, a distro package), the build fails
+with `can't find crate for core` although the target is installed; `cui-sys`
+then reports the sysroot of the `rustc` it is running. Put rustup's toolchain
+first: `PATH="$(dirname "$(rustup which cargo)"):$PATH" cargo build …`.
 
 Features map to the C macros: `default-fonts` (Inter/Geist/Lucide embedded),
 `stb-image` (PNG/JPEG loading), `app` (window layer; off = bring your own
-window), `text-shaping` (Arabic shaping + bidi).
+window; ignored on wasm), `text-shaping` (Arabic shaping + bidi).
 
 ## Examples
 
 All 12 upstream examples have Rust twins in [`cui/examples/`](cui/examples):
 `hello`, `todo`, `settings`, `notes`, `dashboard`, `mail`, `finance`,
-`music`, `tracker`, `assistant`, `caffeine` and the **component gallery** —
+`music`, `tracker`, `assistant`, `caffeine`, an interactive `canvas` demo (with [`cui/examples/canvas.html`](cui/examples/canvas.html)), and the **component gallery** —
 line-for-line ports of the C originals, each verified by the CI smoke test
 (every example runs for a few seconds under Xvfb; a crash or an early exit
 fails the build, and screenshots are uploaded as artifacts).

@@ -175,6 +175,30 @@ fn main() {
                 println!("cargo:rustc-link-lib=dylib={lib}");
             }
         }
+        // No Win32, Cocoa, X11, SDL2 or GLFW backend exists for wasm. The
+        // software rasterizer sits above `#ifndef CUI_NO_APP` and draws into
+        // a pixel buffer; emscripten supplies the libc that rasterizer needs
+        // (`wasm32-unknown-unknown` has none). pthread_create stays unresolved
+        // until the final emscripten link, which provides a stub that fails,
+        // and the rasterizer then runs on one thread.
+        t if t.contains("wasm32") => {
+            if !t.contains("emscripten") {
+                panic!(
+                    "cui-sys cannot compile {t}: the C amalgamation needs a libc, and CUI has no \
+                     wasm window backend.\n\
+                     Use --target wasm32-unknown-emscripten with emcc on PATH. That build defines \
+                     CUI_NO_APP; draw with cui_create / cui_sw_render (cui::Context in the safe crate)."
+                );
+            }
+            b.define("CUI_NO_APP", None);
+            if cfg!(feature = "app") {
+                println!(
+                    "cargo:warning=wasm32-unknown-emscripten ignores the `app` feature: no window \
+                     backend, cui_app_* is not linked"
+                );
+            }
+            warn_without_std(t);
+        }
         // Linux/BSD (X11 backend; SDL2/GLFW builds are not wired up here yet).
         _ => {
             // X11 is only the window backend's (cui_app_*, compiled out
@@ -191,6 +215,43 @@ fn main() {
     println!("cargo:rerun-if-changed=UPSTREAM.toml");
     println!("cargo:rerun-if-changed=c");
     println!("cargo:rerun-if-changed=build.rs");
+}
+
+/// rustc reports a missing target standard library as "the target may not be
+/// installed", suggesting `rustup target add`. That is a dead end when the
+/// `rustc` cargo runs is not rustup's: the target then sits in rustup's
+/// toolchain, which another Rust ahead of it on PATH (Homebrew's, a distro
+/// package) cannot see. Reports the sysroot of the `rustc` in use when it has
+/// no standard library for the target. A warning rather than an error, since
+/// `-Z build-std` can supply one.
+fn warn_without_std(target: &str) {
+    // cargo lets RUSTC carry a wrapper ahead of rustc ("sccache rustc")
+    let rustc = env::var("RUSTC").unwrap_or_default();
+    let mut words = rustc.split_whitespace();
+    let Some(program) = words.next() else { return };
+    let print = |what: &str| -> Option<String> {
+        let out = Command::new(program)
+            .args(words.clone())
+            .args(["--print", what, "--target", target])
+            .output()
+            .ok()?;
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).lines().next_back().map(ToOwned::to_owned))?
+    };
+    let Some(libdir) = print("target-libdir") else { return };
+    if Path::new(&libdir).is_dir() {
+        return;
+    }
+    let Some(sysroot) = print("sysroot") else { return };
+    // One line: cargo shows a `cargo:warning=` up to its line break and drops the rest.
+    println!(
+        "cargo:warning=the rustc building this crate (sysroot {sysroot}) has no standard library \
+         for {target}. `rustup target add` installs into rustup's own toolchain \
+         (`$(rustup which rustc) --print sysroot`), which another Rust ahead of it on PATH \
+         (Homebrew's, a distro package) cannot see. To build with rustup's toolchain first on \
+         PATH: PATH=\"$(dirname \"$(rustup which cargo)\"):$PATH\" cargo build …"
+    );
 }
 
 /// Downloads the pinned release assets into `OUT_DIR`, verifies both SHA-256

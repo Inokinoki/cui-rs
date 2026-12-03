@@ -112,4 +112,23 @@ jobs:
       - run: cargo +nightly test --target x86_64-unknown-linux-gnu
       - run: cargo +nightly build --examples --target x86_64-unknown-linux-gnu
 
+  # WebAssembly software renderer + HTML <canvas> runner. emcc has to be on
+  # PATH: the C amalgamation needs a libc, and wasm32-unknown-unknown does not
+  # ship one.
+  wasm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.11
+          actions-cache-folder: emsdk-cache
+      - name: Build and check the emscripten target
+        run: |
+          rustup target add wasm32-unknown-emscripten
+          cargo build -p cui-rs --target wasm32-unknown-emscripten --example canvas
+          node target/wasm32-unknown-emscripten/debug/examples/canvas.js
+          cargo clippy -p cui-rs --target wasm32-unknown-emscripten --example canvas -- -D warnings
+          RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p cui-rs --target wasm32-unknown-emscripten
+          cargo check -p cui-sys --target wasm32-unknown-emscripten --tests
 

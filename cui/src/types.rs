@@ -523,6 +523,51 @@ mod tests {
     }
 
     #[test]
+    fn token_values_match_the_c_constants() {
+        // The Token enum is hand-written (values as they stand in the token
+        // encoding), so pin every variant against the generated constants.
+        let pairs = [
+            (Token::Background, ffi::CUI_TOKEN_BACKGROUND),
+            (Token::Surface, ffi::CUI_TOKEN_SURFACE),
+            (Token::SurfaceRaised, ffi::CUI_TOKEN_SURFACE_RAISED),
+            (Token::SurfaceMuted, ffi::CUI_TOKEN_SURFACE_MUTED),
+            (Token::Foreground, ffi::CUI_TOKEN_FOREGROUND),
+            (Token::TextSecondary, ffi::CUI_TOKEN_TEXT_SECONDARY),
+            (Token::TextMuted, ffi::CUI_TOKEN_TEXT_MUTED),
+            (Token::Border, ffi::CUI_TOKEN_BORDER),
+            (Token::BorderSubtle, ffi::CUI_TOKEN_BORDER_SUBTLE),
+            (Token::BorderStrong, ffi::CUI_TOKEN_BORDER_STRONG),
+            (Token::Accent, ffi::CUI_TOKEN_ACCENT),
+            (Token::AccentStrong, ffi::CUI_TOKEN_ACCENT_STRONG),
+            (Token::AccentSubtle, ffi::CUI_TOKEN_ACCENT_SUBTLE),
+            (Token::AccentForeground, ffi::CUI_TOKEN_ACCENT_FOREGROUND),
+            (Token::Success, ffi::CUI_TOKEN_SUCCESS),
+            (Token::Warning, ffi::CUI_TOKEN_WARNING),
+            (Token::Danger, ffi::CUI_TOKEN_DANGER),
+            (Token::Info, ffi::CUI_TOKEN_INFO),
+            (Token::ControlOn, ffi::CUI_TOKEN_CONTROL_ON),
+            (Token::ControlGlyph, ffi::CUI_TOKEN_CONTROL_GLYPH),
+            (Token::ControlTrack, ffi::CUI_TOKEN_CONTROL_TRACK),
+            (Token::ControlTrackHover, ffi::CUI_TOKEN_CONTROL_TRACK_HOVER),
+            (Token::ControlThumb, ffi::CUI_TOKEN_CONTROL_THUMB),
+            (Token::ControlThumbOn, ffi::CUI_TOKEN_CONTROL_THUMB_ON),
+            (Token::Hover, ffi::CUI_TOKEN_HOVER),
+            (Token::Active, ffi::CUI_TOKEN_ACTIVE),
+            (Token::Scrim, ffi::CUI_TOKEN_SCRIM),
+            (Token::FocusRing, ffi::CUI_TOKEN_FOCUS_RING),
+            (Token::Series1, ffi::CUI_TOKEN_SERIES_1),
+            (Token::Series2, ffi::CUI_TOKEN_SERIES_2),
+            (Token::Series3, ffi::CUI_TOKEN_SERIES_3),
+            (Token::Series4, ffi::CUI_TOKEN_SERIES_4),
+            (Token::Series5, ffi::CUI_TOKEN_SERIES_5),
+            (Token::Series6, ffi::CUI_TOKEN_SERIES_6),
+        ];
+        for (token, want) in pairs {
+            assert_eq!(token as i32, want);
+        }
+    }
+
+    #[test]
     fn mods_combine() {
         assert!(Mods::CTRL.contains(Mods::CTRL));
         let m = Mods::CTRL | Mods::SHIFT;

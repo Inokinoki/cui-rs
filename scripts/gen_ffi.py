@@ -73,13 +73,18 @@ def strip_comments(text):
 
 
 def doc_before(comments, pos, text, limit=600):
-    """The comment directly above the declaration at `pos`: only whitespace
-    (blanked comments included) may lie between its end and `pos`."""
+    """The standalone comment directly above the declaration at `pos`: only
+    whitespace (blanked comments included) may lie between its end and
+    `pos`, and its `/*` must start its own line — a comment hanging off the
+    end of the previous declaration belongs to that one (Header captures
+    those as `trailing`). Divider banners are not docs."""
     best = ""
     for start, end, c in comments:
         if end + 2 <= pos and pos - end < limit and not c.startswith("==") \
+                and not c.startswith("----") and not re.fullmatch(r"[-=\s]+", c) \
                 and not c.startswith("Generated") and len(c) > 3 \
-                and text[end + 2:pos].strip() == "":
+                and text[end + 2:pos].strip() == "" \
+                and text[text.rfind("\n", 0, start) + 1:start].strip() == "":
             best = c
     return best
 
@@ -202,11 +207,13 @@ def expand_field(f):
 class Header:
     def __init__(self, text):
         self.text, self.comments = strip_comments(text)
+        self.src = text   # unblanked; offsets are shared with self.text
         self.structs = {}
         self.enums = {}
         self.functions = {}
         self.macros = {}
         self.defines = {}
+        self.trailing = {}   # CUI_API fn -> its same-line trailing comment
         self._parse()
 
     def _parse(self):
@@ -218,6 +225,14 @@ class Header:
         for m in re.finditer(r"CUI_API\s+(.*?)\b(cui_\w+)\s*\(([^;]*?)\)\s*(?:CUI_PRINTF\([^)]*\))?\s*;", t):
             if m.group(2) not in self.functions:
                 self.functions[m.group(2)] = (m.group(1).strip(), m.group(3), m.start())
+                # a comment hanging off the end of the declaration's own line
+                # belongs to it (upstream documents return values that way).
+                # Read the tail from the unblanked source — offsets are
+                # preserved 1:1 by strip_comments.
+                tail = self.src[m.end(3):self.text.find("\n", m.end(3))]
+                tc = re.search(r"/\*(.*?)\*/", tail)
+                if tc:
+                    self.trailing[m.group(2)] = " ".join(tc.group(1).split())
         for m in re.finditer(r"#define (cui_\w+)\(([^)]*)\)\s+((?:[^\\\n]|\\\n)*)", t):
             self.macros[m.group(1)] = m.group(3)
         # integer #defines, e.g. CUI_FLAG_ENVS: array sizes in struct fields
@@ -269,6 +284,12 @@ class Header:
         else:
             fields = [" ".join(fm.group(1).split()) for fm in re.finditer(r"([^;{}]+);", body)]
             self.structs[name] = (fields, pos)
+
+    def fn_doc(self, fn, pos):
+        """A CUI_API function's doc: the standalone comment above it if there
+        is one (it usually describes the group the function heads), else its
+        own same-line trailing comment."""
+        return doc_before(self.comments, pos, self.text) or self.trailing.get(fn)
 
 
 def doc_first_line(doc, limit=130):
@@ -593,7 +614,10 @@ def main():
             and ntype == "int" and (nname == "len" or nname.endswith("_len"))
 
     def text_len(name):
-        return f"c_int::try_from({name}.as_ref().len()).unwrap_or(c_int::MAX)"
+        # not unwrap_or(i32::MAX): C reads exactly this many bytes of the
+        # string's copy, so a clamped length would read past it — refuse
+        # instead, as image_create refuses a size that wraps
+        return f"c_int::try_from({name}.as_ref().len()).expect(\"string longer than i32::MAX bytes\")"
 
     # The printf format fields of an opts struct, as (kind, field) pairs:
     # ("value", name) go to printf with one double (checked by
@@ -701,7 +725,7 @@ def main():
     ffi.append('extern "C" {')
     for fn in new_fns:
         ret, params, pos = h.functions[fn]
-        doc = doc_before(h.comments, pos, h.text)
+        doc = h.fn_doc(fn, pos)
         if doc:
             ffi.append("    // " + doc.splitlines()[0].strip()[:110])
         rust_params = []
@@ -761,8 +785,6 @@ def main():
                      "chat_message_with", "number_roll", "set_font_scale", "set_reduced_motion"}
 
     safe = []
-    safe_out = None
-    safe.append("//! fields with `ui.cstr(\"...\")`).")
     safe.append("")
     safe.append("")
 
@@ -828,7 +850,7 @@ def main():
             emitted_methods.add(mname)
             used_fns.update([begin, end])
             ret, params, pos = h.functions[begin]
-            doc = doc_before(h.comments, pos, h.text)
+            doc = h.fn_doc(begin, pos)
             safe.append("    /// " + (doc_first_line(doc) or entry))
             sig = []
             begin_args = []
@@ -932,7 +954,7 @@ def main():
             fp = parse_param(first)
             if not (fp and fp[0] == "cui_ctx" and fp[1] == "ui"):
                 continue  # context-free function: hand-bound or free
-            doc = doc_before(h.comments, pos, h.text)
+            doc = h.fn_doc(fn, pos)
             safe.append("    /// " + (doc_first_line(doc) or fn))
             plist = [(parse_param(p) or (None, None, None)) for p in split_params(params)]
             buffer_at = None
@@ -1114,9 +1136,12 @@ def main():
         "//!\n"
         "//! `ffi::*` parameters keep their raw pointers: C reads them, so they\n"
         "//! must point at memory that lives as long as the call needs — see the\n"
-        "//! crate docs. A raw opts struct's `format` fields go to printf as\n"
-        "//! they stand, so the methods taking one check them before the call.\n"
-        "#![allow(missing_docs, unused_variables, clippy::too_many_arguments)]\n"
+        "//! crate docs. The pointer fields of a raw opts struct are the\n"
+        "//! caller's: null (the zeroed struct) is the option off; anything\n"
+        "//! else must outlive every read C makes of it. A raw opts struct's\n"
+        "//! `format` fields go to printf as they stand, so the methods taking\n"
+        "//! one check them before the call.\n"
+        "#![allow(unused_variables, clippy::too_many_arguments)]\n"
         "use crate::Ui;\n"
         "use cui_sys as ffi;\n"
     )

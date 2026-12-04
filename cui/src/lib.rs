@@ -56,6 +56,13 @@
 //!   `calendar_heatmap`, `treemap`, `radar`, `funnel`, `split_bar`,
 //!   `activity_rings`, `scatter_chart`.
 //!
+//! The same rule covers every raw pointer field of a raw `ffi::*_opts`
+//! struct: it must be null (the zeroed struct's "option off") or point at
+//! memory that stays valid for as long as C reads it — through the call at
+//! least, and for the widgets above through the draw. The binding checks
+//! what it can (string contents, printf formats, slice lengths); a raw
+//! pointer it did not allocate is the caller's.
+//!
 //! A `format` field of a raw `opts` struct is a printf format, which C
 //! hands to `vsnprintf` with one `double`: `%%` and one float conversion
 //! (`"%.1f"`) are all it may hold — anything else makes printf read an
@@ -109,12 +116,14 @@ use core::ptr;
 /// Prepares `value`'s buffer for an in-place edit by CUI.
 ///
 /// CUI reads the current text with `strlen` and writes a NUL-terminated
-/// string back, bounded by the buffer's capacity. The buffer is filled with
-/// NULs first, so the read-back never has to look at uninitialized bytes.
-/// `reserve` is the capacity a fresh string gets.
+/// string back, bounded by the buffer's capacity. The buffer is grown to at
+/// least `reserve` bytes when it is smaller, and filled with NULs, so the
+/// read-back never has to look at uninitialized bytes.
 pub(crate) fn begin_c_string(value: &mut String, reserve: usize) {
-    if value.capacity() == 0 {
-        value.reserve(reserve);
+    if value.capacity() < reserve {
+        // capacity >= len always, so len < reserve here: the growth asked
+        // for is positive
+        value.reserve(reserve - value.len());
     }
     if value.capacity() == value.len() {
         // a full buffer has no room for the terminating NUL
@@ -819,39 +828,41 @@ impl<'a> Ui<'a> {
 
     /// A single line text field (C's `cui_input`).
     ///
-    /// Edits `value` in place. The field can hold up to `value.capacity()`
-    /// bytes — size it with `String::with_capacity`. Returns what happened
-    /// this frame ([`InputFlags`]).
+    /// Edits `value` in place. The input limit is `value`'s buffer: a
+    /// default `String` gets 63 bytes (about 20 CJK characters), so size it
+    /// with `String::with_capacity`, or set [`Input::max_bytes`] on
+    /// [`Ui::input_with`] for an explicit limit. Returns what happened this
+    /// frame ([`InputFlags`]).
     pub fn input(&mut self, id: impl AsRef<str>, value: &mut String) -> InputFlags {
-        self.text_field(ffi::cui_input_ex, id.as_ref(), value, &ffi::cui_input_opts::default())
+        self.text_field(ffi::cui_input_ex, id.as_ref(), value, &ffi::cui_input_opts::default(), 0)
     }
 
     /// A text field with options ([`Input`]).
     pub fn input_with(&mut self, id: impl AsRef<str>, value: &mut String, o: &Input) -> InputFlags {
         let fo = o.flatten(self.arena);
-        self.text_field(ffi::cui_input_ex, id.as_ref(), value, &fo)
+        self.text_field(ffi::cui_input_ex, id.as_ref(), value, &fo, o.max_bytes)
     }
 
     /// A multi-line text area with word wrap (C's `cui_textarea`).
     pub fn textarea(&mut self, id: impl AsRef<str>, value: &mut String) -> InputFlags {
-        self.text_field(ffi::cui_textarea_ex, id.as_ref(), value, &ffi::cui_input_opts::default())
+        self.text_field(ffi::cui_textarea_ex, id.as_ref(), value, &ffi::cui_input_opts::default(), 0)
     }
 
     /// A text area with options.
     pub fn textarea_with(&mut self, id: impl AsRef<str>, value: &mut String, o: &Input) -> InputFlags {
         let fo = o.flatten(self.arena);
-        self.text_field(ffi::cui_textarea_ex, id.as_ref(), value, &fo)
+        self.text_field(ffi::cui_textarea_ex, id.as_ref(), value, &fo, o.max_bytes)
     }
 
     /// A search field with a search icon and a clear button (C's `cui_search`).
     pub fn search(&mut self, id: impl AsRef<str>, value: &mut String) -> InputFlags {
-        self.text_field(ffi::cui_search_ex, id.as_ref(), value, &ffi::cui_input_opts::default())
+        self.text_field(ffi::cui_search_ex, id.as_ref(), value, &ffi::cui_input_opts::default(), 0)
     }
 
     /// A search field with options.
     pub fn search_with(&mut self, id: impl AsRef<str>, value: &mut String, o: &Input) -> InputFlags {
         let fo = o.flatten(self.arena);
-        self.text_field(ffi::cui_search_ex, id.as_ref(), value, &fo)
+        self.text_field(ffi::cui_search_ex, id.as_ref(), value, &fo, o.max_bytes)
     }
 
     fn text_field(
@@ -860,10 +871,14 @@ impl<'a> Ui<'a> {
         id: &str,
         value: &mut String,
         opts: &ffi::cui_input_opts,
+        max_bytes: usize,
     ) -> InputFlags {
         let idp = self.arena.cstr(id);
-        begin_c_string(value, 63);
-        let cap = value.capacity();
+        // The input limit is the buffer CUI may write: `max_bytes` bytes
+        // when set, otherwise the string's own capacity (a fresh one gets
+        // 63 bytes).
+        begin_c_string(value, if max_bytes == 0 { 63 } else { max_bytes });
+        let cap = if max_bytes == 0 { value.capacity() } else { max_bytes.min(value.capacity()) };
         let flags = unsafe { f(self.ctx, idp, value.as_mut_ptr() as *mut c_char, cap, opts) };
         sync_c_string(value);
         InputFlags::from_bits(flags)
@@ -1432,6 +1447,30 @@ mod c_string_tests {
         assert_eq!(bytes[3], 0);
         assert!(bytes[4..].iter().all(|&b| b == 0));
     }
+
+    #[test]
+    fn a_short_buffer_is_grown_to_the_reserve() {
+        let mut value = String::with_capacity(4);
+        value.push_str("abc");
+        begin_c_string(&mut value, 64);
+        assert!(value.capacity() >= 64);
+        // begin leaves the String as a raw NUL-filled buffer: the text is
+        // still at the front, and the length covers the whole buffer
+        assert_eq!(&value.as_bytes()[..3], b"abc");
+        assert_eq!(value.len(), value.capacity());
+        sync_c_string(&mut value);
+        assert_eq!(value, "abc");
+    }
+
+    #[test]
+    fn a_big_enough_buffer_is_left_alone() {
+        let mut big = String::with_capacity(400);
+        big.push_str("hello");
+        begin_c_string(&mut big, 64);
+        assert!(big.capacity() >= 400);
+        sync_c_string(&mut big);
+        assert_eq!(big, "hello");
+    }
 }
 
 /// Inputs a safe caller could hand the layer and CUI then read past: each
@@ -1631,6 +1670,25 @@ mod soundness_regressions {
         }));
         frame(|ui| {
             ui.image_create(2, 2, &[0; 16]);
+        });
+    }
+
+    #[test]
+    fn an_explicit_max_bytes_bounds_the_input() {
+        frame(|ui| {
+            // a fresh String is grown to the explicit limit
+            let mut s = String::new();
+            let _ = ui.input_with("a", &mut s, &Input { max_bytes: 96, ..Default::default() });
+            assert!(s.capacity() >= 96);
+            // a bigger buffer is not shrunk, and its text survives the call
+            let mut big = String::with_capacity(400);
+            big.push_str("hello");
+            let _ = ui.input_with("b", &mut big, &Input { max_bytes: 96, ..Default::default() });
+            assert_eq!(big, "hello");
+            // the default is unchanged: a fresh String gets 63 bytes
+            let mut d = String::new();
+            let _ = ui.input("c", &mut d);
+            assert!(d.capacity() >= 63);
         });
     }
 

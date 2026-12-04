@@ -493,6 +493,11 @@ pub struct Input<'a> {
     pub prefix: Option<&'a str>,
     /// Muted text after the value, e.g. "USD" or "kg".
     pub suffix: Option<&'a str>,
+    /// The input limit in bytes, terminating NUL included; 0 uses the
+    /// default (63). The binding grows the string's buffer to this before
+    /// the call, and tells CUI to write no more even if the buffer is
+    /// larger — C's `char buf[96]` is `max_bytes: 96` here.
+    pub max_bytes: usize,
 }
 
 impl Input<'_> {

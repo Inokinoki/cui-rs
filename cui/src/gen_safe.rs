@@ -4,9 +4,12 @@
 //!
 //! `ffi::*` parameters keep their raw pointers: C reads them, so they
 //! must point at memory that lives as long as the call needs — see the
-//! crate docs. A raw opts struct's `format` fields go to printf as
-//! they stand, so the methods taking one check them before the call.
-#![allow(missing_docs, unused_variables, clippy::too_many_arguments)]
+//! crate docs. The pointer fields of a raw opts struct are the
+//! caller's: null (the zeroed struct) is the option off; anything
+//! else must outlive every read C makes of it. A raw opts struct's
+//! `format` fields go to printf as they stand, so the methods taking
+//! one check them before the call.
+#![allow(unused_variables, clippy::too_many_arguments)]
 use crate::Ui;
 use cui_sys as ffi;
 use core::ffi::{c_char, c_int};
@@ -46,7 +49,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_animate(self.ctx, id, target) }
     }
 
-    /// smooth, no overshoot
+    /// cui_animate_spring
     pub fn animate_spring(&self, id: u32, target: f32, duration: f32, bounce: f32) -> f32 {
         unsafe { ffi::cui_animate_spring(self.ctx, id, target, duration, bounce) }
     }
@@ -136,7 +139,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_carousel_slide_end(self.ctx) }
     }
 
-    /// cui_chat_divider
+    /// "Today"
     pub fn chat_divider(&self, label: impl AsRef<str>) {
         unsafe { ffi::cui_chat_divider(self.ctx, self.arena.cstr(label.as_ref())) }
     }
@@ -222,12 +225,12 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_cropper_ex(self.ctx, self.arena.cstr(id.as_ref()), tex, image_w, image_h, crop, opts) }
     }
 
-    /// true when the row was clicked
+    /// next cell; put components inside
     pub fn data_grid_cell(&self) {
         unsafe { ffi::cui_data_grid_cell(self.ctx) }
     }
 
-    /// next cell; put components inside
+    /// cui_data_grid_cell_text
     pub fn data_grid_cell_text(&self, text: impl AsRef<str>) {
         unsafe { ffi::cui_data_grid_cell_text(self.ctx, self.arena.cstr(text.as_ref())) }
     }
@@ -237,7 +240,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_data_grid_end(self.ctx) }
     }
 
-    /// cui_data_grid_row
+    /// true when the row was clicked
     pub fn data_grid_row(&self, row: i32) -> bool {
         unsafe { ffi::cui_data_grid_row(self.ctx, row) }
     }
@@ -312,9 +315,9 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_doc_tabs_ex(self.ctx, self.arena.cstr(id.as_ref()), tabs.as_ptr(), tabs.len() as c_int, selected, opts) }
     }
 
-    /// the font (or platform) can draw it
+    /// cui_draw_emoji
     pub fn draw_emoji(&self, utf8: impl AsRef<str>, r: ffi::cui_rect) {
-        unsafe { ffi::cui_draw_emoji(self.ctx, self.arena.cstr(utf8.as_ref()), c_int::try_from(utf8.as_ref().len()).unwrap_or(c_int::MAX), r) }
+        unsafe { ffi::cui_draw_emoji(self.ctx, self.arena.cstr(utf8.as_ref()), c_int::try_from(utf8.as_ref().len()).expect("string longer than i32::MAX bytes"), r) }
     }
 
     /// cui_draw_image
@@ -332,12 +335,12 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_dropzone_ex(self.ctx, self.arena.cstr(id.as_ref()), opts) }
     }
 
-    /// cui_emoji
+    /// one emoji as a component
     pub fn emoji(&self, utf8: impl AsRef<str>, size: f32) {
         unsafe { ffi::cui_emoji(self.ctx, self.arena.cstr(utf8.as_ref()), size) }
     }
 
-    /// ---- Emoji ----
+    /// cui_emoji_font_load_file
     pub fn emoji_font_load_file(&self, path: impl AsRef<str>) -> bool {
         unsafe { ffi::cui_emoji_font_load_file(self.ctx, self.arena.cstr(path.as_ref())) }
     }
@@ -352,9 +355,9 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_emoji_picker_ex(self.ctx, self.arena.cstr(id.as_ref()), opts) }
     }
 
-    /// cui_emoji_supported
+    /// the font (or platform) can draw it
     pub fn emoji_supported(&self, utf8: impl AsRef<str>) -> bool {
-        unsafe { ffi::cui_emoji_supported(self.ctx, self.arena.cstr(utf8.as_ref()), c_int::try_from(utf8.as_ref().len()).unwrap_or(c_int::MAX)) }
+        unsafe { ffi::cui_emoji_supported(self.ctx, self.arena.cstr(utf8.as_ref()), c_int::try_from(utf8.as_ref().len()).expect("string longer than i32::MAX bytes")) }
     }
 
     /// cui_expandable_card_begin
@@ -378,7 +381,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_fader_ex(self.ctx, self.arena.cstr(id.as_ref()), value, min, max, opts) }
     }
 
-    /// cui_file_drag_active
+    /// files are being dragged over the window
     pub fn file_drag_active(&self) -> bool {
         unsafe { ffi::cui_file_drag_active(self.ctx) }
     }
@@ -419,7 +422,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_get_draw_data(self.ctx) }
     }
 
-    /// cui_get_strings
+    /// what was set, or NULL
     pub fn get_strings(&self) -> *const ffi::cui_strings {
         unsafe { ffi::cui_get_strings(self.ctx) }
     }
@@ -478,7 +481,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_image_compare_ex(self.ctx, self.arena.cstr(id.as_ref()), before, after, pos, opts) }
     }
 
-    /// PNG/JPEG via stb_image
+    /// cui_image_destroy
     pub fn image_destroy(&self, tex: usize) {
         unsafe { ffi::cui_image_destroy(self.ctx, tex) }
     }
@@ -488,7 +491,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_image_ex(self.ctx, tex, opts) }
     }
 
-    /// cui_image_load
+    /// PNG/JPEG via stb_image
     pub fn image_load(&self, path: impl AsRef<str>, w: &mut i32, h: &mut i32) -> usize {
         unsafe { ffi::cui_image_load(self.ctx, self.arena.cstr(path.as_ref()), w, h) }
     }
@@ -508,7 +511,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_input_focus(self.ctx, window_focused) }
     }
 
-    /// in lines; +dy scrolls up
+    /// cui_input_key
     pub fn input_key(&self, key: c_int, down: bool, mods: i32) {
         unsafe { ffi::cui_input_key(self.ctx, key, down, mods) }
     }
@@ -528,7 +531,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_input_mouse_move(self.ctx, x, y) }
     }
 
-    /// cui_input_scroll
+    /// in lines; +dy scrolls up
     pub fn input_scroll(&self, dx: f32, dy: f32) {
         unsafe { ffi::cui_input_scroll(self.ctx, dx, dy) }
     }
@@ -563,17 +566,17 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_kanban_begin(self.ctx, self.arena.cstr(id.as_ref())) }
     }
 
-    /// true: "+" clicked
+    /// true when clicked
     pub fn kanban_card_begin(&self, card_id: i32) -> bool {
         unsafe { ffi::cui_kanban_card_begin(self.ctx, card_id) }
     }
 
-    /// true when clicked
+    /// cui_kanban_card_end
     pub fn kanban_card_end(&self) {
         unsafe { ffi::cui_kanban_card_end(self.ctx) }
     }
 
-    /// cui_kanban_column_begin_ex
+    /// true: "+" clicked
     pub fn kanban_column_begin(&self, title: impl AsRef<str>, card_count: i32, opts: &ffi::cui_kanban_column_opts) -> bool {
         unsafe { ffi::cui_kanban_column_begin_ex(self.ctx, self.arena.cstr(title.as_ref()), card_count, opts) }
     }
@@ -616,7 +619,7 @@ impl<'a> Ui<'a> {
 
     /// CUI_TEXT_SHAPING optionally shapes static RTL lines; see docs/integration.md.
     pub fn measure_text(&self, font: i32, size: f32, text: impl AsRef<str>) -> ffi::cui_text_metrics {
-        unsafe { ffi::cui_measure_text(self.ctx, font, size, self.arena.cstr(text.as_ref()), c_int::try_from(text.as_ref().len()).unwrap_or(c_int::MAX)) }
+        unsafe { ffi::cui_measure_text(self.ctx, font, size, self.arena.cstr(text.as_ref()), c_int::try_from(text.as_ref().len()).expect("string longer than i32::MAX bytes")) }
     }
 
     /// cui_menu_bar_begin
@@ -659,7 +662,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_next_wakeup(self.ctx) }
     }
 
-    /// width default 184
+    /// cui_node_begin_ex
     pub fn node_begin(&self, node_id: i32, x: &mut f32, y: &mut f32, title: impl AsRef<str>, opts: &ffi::cui_node_opts) -> bool {
         unsafe { ffi::cui_node_begin_ex(self.ctx, node_id, x, y, self.arena.cstr(title.as_ref()), opts) }
     }
@@ -1074,7 +1077,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_toolbar_separator(self.ctx) }
     }
 
-    /// cui_toolbar_spacer
+    /// pushes the following items to the right
     pub fn toolbar_spacer(&self) {
         unsafe { ffi::cui_toolbar_spacer(self.ctx) }
     }
@@ -1100,7 +1103,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_tree_cell(self.ctx, self.arena.cstr(label.as_ref()), depth, has_children, open, self.arena.cstr(icon.as_ref())) }
     }
 
-    /// cui_tree_clicked
+    /// the node created by the last cui_tree_begin was clicked
     pub fn tree_clicked(&self) -> bool {
         unsafe { ffi::cui_tree_clicked(self.ctx) }
     }
@@ -1116,12 +1119,12 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_treemap_ex(self.ctx, self.arena.cstr(id.as_ref()), items.as_ptr(), items.len() as c_int, opts) }
     }
 
-    /// cui_tree_table_depth
+    /// depth of the current row, 0 at the top
     pub fn tree_table_depth(&self) -> i32 {
         unsafe { ffi::cui_tree_table_depth(self.ctx) }
     }
 
-    /// depth of the current row, 0 at the top
+    /// cui_tree_table_end
     pub fn tree_table_end(&self) -> ffi::cui_tree_table_events {
         unsafe { ffi::cui_tree_table_end(self.ctx) }
     }
@@ -1136,7 +1139,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_tree_table_row(self.ctx) }
     }
 
-    /// "Today"
+    /// bouncing dots
     pub fn typing_indicator(&self, name: impl AsRef<str>) {
         unsafe { ffi::cui_typing_indicator(self.ctx, self.arena.cstr(name.as_ref())) }
     }

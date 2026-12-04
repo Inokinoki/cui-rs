@@ -37,8 +37,7 @@ impl<'a> crate::Ui<'a> {
             return false; // what C does, before touching the buffer
         }
         let need = length.min(12) as usize + 1;
-        code.reserve(need.saturating_sub(code.len()));
-        begin_c_string(code, need);
+        begin_c_string(code, need); // grows the buffer to what C may write
         let r = unsafe {
             ffi::cui_otp_input(self.ctx, self.arena.cstr(id.as_ref()), code.as_mut_ptr() as *mut c_char, length)
         };
@@ -457,6 +456,37 @@ impl<'a> crate::Ui<'a> {
     pub fn set_reduced_motion(&mut self, reduced: bool) {
         unsafe { ffi::cui_set_reduced_motion(self.ctx, reduced) }
     }
+
+    // ------------------------------------------------------------------ fonts
+
+    /// Loads a font from memory (C's `cui_font_load_memory`). CUI takes a
+    /// copy, so `data` only needs to live for the call. Returns the font id,
+    /// or -1 when the data is not a font CUI can open. To lend CUI the
+    /// buffer instead (no copy, but it must then outlive the context), call
+    /// the raw `cui_sys` function with `copy = false`.
+    pub fn font_load_memory(&mut self, data: &[u8]) -> i32 {
+        unsafe { ffi::cui_font_load_memory(self.ctx, data.as_ptr().cast(), data.len(), true) }
+    }
+
+    /// Loads a font from a file (C's `cui_font_load_file`); CUI reads the
+    /// file and keeps its own copy. Returns the font id, or -1 when the
+    /// file is missing or holds no font CUI can open.
+    pub fn font_load_file(&mut self, path: impl AsRef<str>) -> i32 {
+        unsafe { ffi::cui_font_load_file(self.ctx, self.cs(&path)) }
+    }
+
+    /// Uses `font` for a built-in role (C's `cui_font_set_role`), e.g. a
+    /// brand font in place of [`font::BODY`](crate::font::BODY).
+    pub fn font_set_role(&mut self, role: i32, font: i32) {
+        unsafe { ffi::cui_font_set_role(self.ctx, role, font) }
+    }
+
+    /// Looks glyphs missing from `font` up in `fallback` (C's
+    /// `cui_font_add_fallback`) — this is how CJK and emoji reach an app
+    /// whose text font is Latin-only.
+    pub fn font_add_fallback(&mut self, font: i32, fallback: i32) {
+        unsafe { ffi::cui_font_add_fallback(self.ctx, font, fallback) }
+    }
 }
 
 /// A native file dialog (C's `cui_app_file_dialog`). Blocking; returns the
@@ -756,9 +786,6 @@ impl<'a> Ui<'a> {
         names: &mut String,
         hidden: bool,
     ) -> i32 {
-        if names.capacity() < 4096 {
-            names.reserve(4096);
-        }
         begin_c_string(names, 4096);
         let n = unsafe {
             ffi::cui_fs_list(
@@ -1276,6 +1303,19 @@ mod retained_pointer_tests {
             assert_eq!(kept, &table as *const ffi::cui_strings);
             // a calendar reads the table while it renders
             ui.month_calendar("cal", &mut ffi::cui_date::default(), &[], &Default::default());
+        });
+    }
+
+    #[test]
+    fn a_font_that_cui_cannot_open_is_refused() {
+        frame(|ui| {
+            // C returns -1 for under 12 bytes and for data stbtt cannot read
+            assert_eq!(ui.font_load_memory(&[]), -1);
+            assert_eq!(ui.font_load_memory(&[0u8; 16]), -1);
+            assert_eq!(ui.font_load_file("no/such/font.ttf"), -1);
+            // the built-in roles are still there afterwards
+            ui.font_set_role(crate::font::BODY, crate::font::BODY);
+            ui.font_add_fallback(crate::font::BODY, crate::font::ICONS);
         });
     }
 }

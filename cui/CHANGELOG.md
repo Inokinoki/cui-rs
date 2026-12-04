@@ -155,6 +155,35 @@ Fixed:
   gallery's PNG writer uses it.
 - The gallery passed NUL-packed bytes for `options` / `choices` where C
   indexes a `const char *const *` (the corrected types exposed it).
+- **Generated docs carry upstream's words.** The first doc fix missed one
+  attachment case: a comment hanging off the end of one declaration was
+  hung on the next one (`kanban_card_end` documented itself with
+  `kanban_card_begin`'s "true when clicked"). `scripts/gen_ffi.py` now
+  captures a same-line trailing comment for its own function, requires a
+  standalone comment's `/*` to start its own line, and skips divider
+  banners; the generated files are regenerated. `gen_safe.rs` also drops
+  its `missing_docs` allow, so a generated method without any doc line
+  fails the build.
+- **`measure_text`, `draw_emoji` and `emoji_supported` panic** on a string
+  over `i32::MAX` bytes instead of passing `i32::MAX` as the length (C
+  reads exactly that many bytes of the string's copy, so the clamped
+  length read past it).
+- The text-field buffers grow to their wrapper's default now:
+  `begin_c_string` grows a too-small `String` instead of leaving it short
+  (a `String` of capacity 10 used to cap `chat_composer` at 10 bytes).
+
+Added:
+
+- **Font APIs**: `Ui::font_load_memory`, `font_load_file`, `font_set_role`
+  and `font_add_fallback`. The safe layer had no way to load a font, so
+  CJK and emoji fallbacks needed raw `cui-sys` calls. `font_load_memory`
+  takes `&[u8]` and always copies, like `emoji_font_load_memory`.
+- **`Input::max_bytes`**: the input limit was `value.capacity()` — an
+  invisible allocator property (a default `String` gets 63 bytes, about 20
+  CJK characters). The field states the limit in bytes, NUL included: the
+  binding grows the string to it before the call and tells CUI to write no
+  more even if the buffer is larger. `Input::max_bytes: 96` is C's
+  `char buf[96]` (the todo example sets it now).
 
 Removed:
 
@@ -163,7 +192,11 @@ Removed:
 
 Also: the headless `frame` helper is shared (`test_support`) and destroys
 its context on a panic; `soundness_regressions` covers the crash fixes
-above (each crashed or read out of bounds before); CI runs the tests under
+above (each crashed or read out of bounds before); the arena releases a
+one-off oversized frame's memory on `reset` (it used to pin it for the
+app's lifetime); CI renders a gallery page through Cocoa and Win32 (the
+only places those window backends actually run) and checks that the
+packaged crates build; CI runs the tests under
 AddressSanitizer on Linux, smokes the examples there too, checks the
 declared MSRV (`cargo +1.81 check`) and pins its nightly so an upstream
 nightly regression does not fail it on its own; the crates declare

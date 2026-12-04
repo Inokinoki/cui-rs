@@ -65,7 +65,16 @@ Fixed — constants:
 
 Fixed — generated docs: rustdoc comments were attached to the wrong
 function (comment offsets were taken from the wrong text); each item now
-carries the comment directly above it in the header.
+carries the comment directly above it in the header. The fix missed one
+attachment case, now handled too: a comment hanging off the end of one
+`CUI_API` declaration was still hung on the next one (the two are
+separated by only a newline, which read as "directly above") —
+`kanban_card_end` documented itself with `kanban_card_begin`'s "true when
+clicked". `scripts/gen_ffi.py` captures a same-line trailing comment for
+its own function, requires a standalone comment's `/*` to start its own
+line, and skips divider banners; the generated files are regenerated, and
+`gen_safe.rs` drops its `missing_docs` allow so a method without any doc
+line fails the build.
 
 Added — the checks that would have caught all of the above:
 

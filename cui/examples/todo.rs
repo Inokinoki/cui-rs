@@ -92,7 +92,14 @@ impl AppState {
                             let typed = ui.input_with(
                                 "new-task",
                                 &mut self.draft,
-                                &Input { placeholder: Some("Add a task"), width: cui::Size::FILL, ..Default::default() },
+                                // C's `char draft[96]`: an explicit input limit,
+                                // NUL included — a default String would get 63
+                                &Input {
+                                    placeholder: Some("Add a task"),
+                                    width: cui::Size::FILL,
+                                    max_bytes: 96,
+                                    ..Default::default()
+                                },
                             );
                             let empty = self.draft.is_empty();
                             let add = ui.button_with(

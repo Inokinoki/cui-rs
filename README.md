@@ -151,9 +151,15 @@ the frame arena), `&mut String` for editable buffers (UTF-8 re-validated
 after the call), slices for pointer+count pairs, and raw `ffi::*_opts`
 structs for options — construct them with `..Default::default()` and the
 public [`Arena`](cui/src/arena.rs) for any string pointers. One thing
-stays yours to get right there: the pointers C keeps past the call
-(above). Their `format` fields go to printf with one `double` — `%%` and a
-float conversion only — and the binding checks them before the call, raw
+stays yours to get right there: **every raw pointer field**, not just the
+ones C keeps past the call. A zeroed struct means "all options off"; any
+pointer you set must point at memory that stays valid for as long as C
+reads it — through the call at least, and for the widgets whose paint
+data reads strings at draw time (the crate docs list them) through the
+draw. The binding checks what it can; a pointer it did not allocate it
+cannot check. Their `format` fields go to printf with one `double` — `%%`
+and a float conversion only — and the binding checks them before the call,
+raw
 opts structs included (a `%s` panics; `tour`'s `count_format` instead
 takes two ints and is checked as such). A function whose pointers a thin
 wrapper cannot vouch for — a bare `const void *`, a text buffer with an

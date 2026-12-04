@@ -23,6 +23,10 @@ use std::alloc::{alloc, dealloc, handle_alloc_error, Layout};
 
 /// Size of a regular chunk. Bigger requests get a chunk of their own.
 const CHUNK: usize = 64 * 1024;
+/// A merged chunk survives across frames up to this size. A frame that
+/// needed more was a one-off spike: the next frame starts from a regular
+/// CHUNK instead of pinning the spike's memory for the app's lifetime.
+const RETAIN: usize = 16 * 1024 * 1024;
 /// Alignment of every chunk's base address.
 const CHUNK_ALIGN: usize = 16;
 
@@ -86,7 +90,7 @@ impl Arena {
         if chunks.len() > 1 {
             let total = chunks.iter().fold(0usize, |n, c| n.saturating_add(c.cap));
             chunks.clear(); // free first: never hold both generations at once
-            chunks.push(Chunk::new(total));
+            chunks.push(Chunk::new(if total <= RETAIN { total } else { CHUNK }));
         } else if let Some(only) = chunks.first_mut() {
             only.used = 0;
         }
@@ -273,6 +277,18 @@ mod tests {
         assert_eq!(chunks.len(), 1);
         assert_eq!(chunks[0].used, 0);
         assert!(chunks[0].cap >= CHUNK * 2);
+        assert_eq!(text(a.cstr("frame 2")), "frame 2");
+    }
+
+    #[test]
+    fn an_oversized_spike_frame_does_not_pin_its_memory() {
+        let mut a = Arena::new();
+        // one string beyond RETAIN: a spike, merged back down on reset
+        a.cstr(&"a".repeat(RETAIN + CHUNK));
+        a.reset();
+        let chunks = unsafe { &*a.chunks.get() };
+        assert_eq!(chunks.len(), 1);
+        assert_eq!(chunks[0].cap, CHUNK);
         assert_eq!(text(a.cstr("frame 2")), "frame 2");
     }
 }

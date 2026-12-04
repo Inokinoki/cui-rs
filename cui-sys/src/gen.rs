@@ -962,7 +962,7 @@ pub struct cui_gauge_band {
     pub tone: c_int,
 }
 
-// pos 0..1
+// cui_gradient_opts
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct cui_gradient_opts {
@@ -1530,7 +1530,7 @@ impl Default for cui_net_request {
     }
 }
 
-// pan in points; zoom 0 means 1
+// cui_node_editor_opts
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct cui_node_editor_opts {
@@ -1759,7 +1759,7 @@ pub struct cui_radar_opts {
     pub no_legend: bool,
 }
 
-// from the band before (or min) up to `to`
+// cui_radial_gauge_opts
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct cui_radial_gauge_opts {
@@ -2283,7 +2283,7 @@ pub struct cui_ticker_item {
     pub lower_is_better: bool,
 }
 
-// a fall is good: shown green
+// cui_ticker_opts
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct cui_ticker_opts {
@@ -3102,7 +3102,6 @@ extern "C" {
     pub fn cui_alert_ex(ui: *mut cui_ctx, title: *const c_char, opts: *const cui_alert_opts) -> bool;
     // Animation helpers. Values move toward target with a spring and request
     pub fn cui_animate(ui: *mut cui_ctx, id: u32, target: f32) -> f32;
-    // smooth, no overshoot
     pub fn cui_animate_spring(ui: *mut cui_ctx, id: u32, target: f32, duration: f32, bounce: f32) -> f32;
     pub fn cui_api_explorer_ex(ui: *mut cui_ctx, id: *const c_char, endpoints: *const cui_api_endpoint, count: i32, opts: *const cui_api_explorer_opts) -> cui_api_explorer_result;
     // Avatar upload: a round avatar that takes a dropped image, with a camera
@@ -3125,6 +3124,7 @@ extern "C" {
     pub fn cui_carousel_end(ui: *mut cui_ctx, );
     pub fn cui_carousel_slide_begin(ui: *mut cui_ctx, );
     pub fn cui_carousel_slide_end(ui: *mut cui_ctx, );
+    // "Today"
     pub fn cui_chat_divider(ui: *mut cui_ctx, label: *const c_char);
     pub fn cui_checklist_ex(ui: *mut cui_ctx, id: *const c_char, steps: *mut cui_check_step, count: i32, opts: *const cui_checklist_opts) -> i32;
     pub fn cui_code_block_ex(ui: *mut cui_ctx, id: *const c_char, code: *const c_char, opts: *const cui_code_opts);
@@ -3155,24 +3155,22 @@ extern "C" {
     // The curve's value at x: exactly what the editor draws. keys sorted by x.
     pub fn cui_curve_eval(keys: *const cui_curve_key, count: i32, x: f32) -> f32;
     pub fn cui_data_grid_begin_ex(ui: *mut cui_ctx, id: *const c_char, columns: *const cui_grid_column, column_count: i32, row_count: i32, first: *mut i32, last: *mut i32, opts: *const cui_grid_opts) -> bool;
-    // true when the row was clicked
+    // next cell; put components inside
     pub fn cui_data_grid_cell(ui: *mut cui_ctx, );
     // Editable text cell: double click (or Enter on the cursor row) to edit,
     pub fn cui_data_grid_cell_edit(ui: *mut cui_ctx, buf: *mut c_char, cap: usize) -> bool;
-    // next cell; put components inside
     pub fn cui_data_grid_cell_text(ui: *mut cui_ctx, text: *const c_char);
     // The same editable text, inside the current cell (after an avatar, say).
     pub fn cui_data_grid_edit(ui: *mut cui_ctx, buf: *mut c_char, cap: usize) -> bool;
     pub fn cui_data_grid_end(ui: *mut cui_ctx, );
+    // true when the row was clicked
     pub fn cui_data_grid_row(ui: *mut cui_ctx, row: i32) -> bool;
-    // days since 1970-01-01
     pub fn cui_date_from_days(days: i32) -> cui_date;
     pub fn cui_date_picker_ex(ui: *mut cui_ctx, id: *const c_char, value: *mut cui_date, opts: *const cui_date_opts) -> bool;
     pub fn cui_date_range_picker_ex(ui: *mut cui_ctx, id: *const c_char, range: *mut cui_date_range, opts: *const cui_date_range_opts) -> bool;
-    // month 1..12
     pub fn cui_date_today() -> cui_date;
+    // days since 1970-01-01
     pub fn cui_date_to_days(d: cui_date) -> i32;
-    // flags
     pub fn cui_diff_compute(old_text: *const c_char, old_len: usize, new_text: *const c_char, new_len: usize, flags: u32, hunks: *mut cui_diff_hunk, cap: i32, stats: *mut cui_diff_stats) -> i32;
     pub fn cui_diff_view_ex(ui: *mut cui_ctx, id: *const c_char, old_text: *const c_char, new_text: *const c_char, opts: *const cui_diff_opts) -> cui_diff_result;
     pub fn cui_diff_view_rows(ui: *mut cui_ctx, id: *const c_char, rows: *mut cui_diff_row, first: i32, cap: i32) -> i32;
@@ -3189,17 +3187,17 @@ extern "C" {
     pub fn cui_dockspace_begin_ex(ui: *mut cui_ctx, id: *const c_char, opts: *const cui_dockspace_opts);
     pub fn cui_dockspace_end(ui: *mut cui_ctx, );
     pub fn cui_doc_tabs_ex(ui: *mut cui_ctx, id: *const c_char, tabs: *const cui_doc_tab, count: i32, selected: *mut i32, opts: *const cui_doc_tabs_opts) -> cui_doc_tabs_result;
-    // the font (or platform) can draw it
     pub fn cui_draw_emoji(ui: *mut cui_ctx, utf8: *const c_char, len: i32, r: cui_rect);
     pub fn cui_draw_image(ui: *mut cui_ctx, tex: usize, r: cui_rect, uv: cui_rect, radius: cui_corners, tint: cui_color);
     pub fn cui_draw_polyline(ui: *mut cui_ctx, points: *const cui_vec2, count: i32, thickness: f32, color: cui_color, closed: bool);
     pub fn cui_dropzone_ex(ui: *mut cui_ctx, id: *const c_char, opts: *const cui_dropzone_opts) -> i32;
+    // one emoji as a component
     pub fn cui_emoji(ui: *mut cui_ctx, utf8: *const c_char, size: f32);
-    // ---- Emoji ----
     pub fn cui_emoji_font_load_file(ui: *mut cui_ctx, path: *const c_char) -> bool;
     pub fn cui_emoji_font_load_memory(ui: *mut cui_ctx, data: *const c_void, size: usize, copy: bool) -> bool;
     pub fn cui_emoji_font_load_system(ui: *mut cui_ctx, ) -> bool;
     pub fn cui_emoji_picker_ex(ui: *mut cui_ctx, id: *const c_char, opts: *const cui_emoji_picker_opts) -> *const c_char;
+    // the font (or platform) can draw it
     pub fn cui_emoji_supported(ui: *mut cui_ctx, utf8: *const c_char, len: i32) -> bool;
     pub fn cui_expandable_card_begin(ui: *mut cui_ctx, title: *const c_char, open: *mut bool, opts: *const cui_expandable_card_opts) -> bool;
     pub fn cui_expandable_card_end(ui: *mut cui_ctx, );
@@ -3208,6 +3206,7 @@ extern "C" {
     pub fn cui_feature_flags_ex(ui: *mut cui_ctx, id: *const c_char, flags: *mut cui_feature_flag, count: i32, envs: *const *const c_char, env_count: i32, opts: *const cui_feature_flags_opts) -> cui_feature_flags_result;
     // path: the folder shown, yours; the browser writes it as you move around.
     pub fn cui_file_browser_ex(ui: *mut cui_ctx, id: *const c_char, path: *mut c_char, path_cap: usize, opts: *const cui_file_browser_opts) -> cui_file_browser_result;
+    // files are being dragged over the window
     pub fn cui_file_drag_active(ui: *mut cui_ctx, ) -> bool;
     // True once, with the chosen path in out, when the dialog is confirmed;
     pub fn cui_file_picker_ex(ui: *mut cui_ctx, id: *const c_char, open: *mut bool, out: *mut c_char, out_cap: usize, opts: *const cui_file_picker_opts) -> bool;
@@ -3225,6 +3224,7 @@ extern "C" {
     pub fn cui_get_cursor(ui: *mut cui_ctx, ) -> c_int;
     // Valid after cui_end_frame until the next cui_begin_frame.
     pub fn cui_get_draw_data(ui: *mut cui_ctx, ) -> *const cui_draw_data;
+    // what was set, or NULL
     pub fn cui_get_strings(ui: *mut cui_ctx, ) -> *const cui_strings;
     // Create after the GL context is current. `loader` resolves GL functions
     pub fn cui_gl_create(loader: cui_gl_loader) -> *mut c_void;
@@ -3250,15 +3250,15 @@ extern "C" {
     pub fn cui_hold_button_ex(ui: *mut cui_ctx, label: *const c_char, opts: *const cui_hold_opts) -> bool;
     pub fn cui_hover_card_begin(ui: *mut cui_ctx, id: *const c_char, opts: *const cui_hover_card_opts) -> bool;
     pub fn cui_hover_card_end(ui: *mut cui_ctx, );
-    // "Not Found"; "" when unknown
     pub fn cui_http_method_name(method: i32) -> *const c_char;
+    // "Not Found"; "" when unknown
     pub fn cui_http_reason(status: i32) -> *const c_char;
     pub fn cui_image_compare_ex(ui: *mut cui_ctx, id: *const c_char, before: usize, after: usize, pos: *mut f32, opts: *const cui_compare_opts) -> bool;
     // Images
     pub fn cui_image_create(ui: *mut cui_ctx, w: i32, h: i32, rgba: *const c_void) -> usize;
-    // PNG/JPEG via stb_image
     pub fn cui_image_destroy(ui: *mut cui_ctx, tex: usize);
     pub fn cui_image_ex(ui: *mut cui_ctx, tex: usize, opts: *const cui_image_opts);
+    // PNG/JPEG via stb_image
     pub fn cui_image_load(ui: *mut cui_ctx, path: *const c_char, w: *mut i32, h: *mut i32) -> usize;
     // Returns true when the view changed.
     pub fn cui_image_viewer_ex(ui: *mut cui_ctx, id: *const c_char, tex: usize, image_w: i32, image_h: i32, view: *mut cui_image_view, opts: *const cui_image_viewer_opts) -> bool;
@@ -3267,11 +3267,11 @@ extern "C" {
     // Files dragged from the OS: hover while a drag is over the window (where the
     pub fn cui_input_file_hover(ui: *mut cui_ctx, hovering: bool, x: f32, y: f32);
     pub fn cui_input_focus(ui: *mut cui_ctx, window_focused: bool);
-    // in lines; +dy scrolls up
     pub fn cui_input_key(ui: *mut cui_ctx, key: c_int, down: bool, mods: i32);
     pub fn cui_input_mouse_button(ui: *mut cui_ctx, button: c_int, down: bool);
     pub fn cui_input_mouse_leave(ui: *mut cui_ctx, );
     pub fn cui_input_mouse_move(ui: *mut cui_ctx, x: f32, y: f32);
+    // in lines; +dy scrolls up
     pub fn cui_input_scroll(ui: *mut cui_ctx, dx: f32, dy: f32);
     pub fn cui_input_text(ui: *mut cui_ctx, utf8: *const c_char);
     pub fn cui_inspector_begin_ex(ui: *mut cui_ctx, id: *const c_char, opts: *const cui_inspector_opts) -> bool;
@@ -3280,10 +3280,10 @@ extern "C" {
     pub fn cui_inspector_group(ui: *mut cui_ctx, title: *const c_char, open: *mut bool) -> bool;
     pub fn cui_json_view_ex(ui: *mut cui_ctx, id: *const c_char, json: *const c_char, opts: *const cui_json_opts) -> bool;
     pub fn cui_kanban_begin(ui: *mut cui_ctx, id: *const c_char);
-    // true: "+" clicked
-    pub fn cui_kanban_card_begin(ui: *mut cui_ctx, card_id: i32) -> bool;
     // true when clicked
+    pub fn cui_kanban_card_begin(ui: *mut cui_ctx, card_id: i32) -> bool;
     pub fn cui_kanban_card_end(ui: *mut cui_ctx, );
+    // true: "+" clicked
     pub fn cui_kanban_column_begin_ex(ui: *mut cui_ctx, title: *const c_char, card_count: i32, opts: *const cui_kanban_column_opts) -> bool;
     pub fn cui_kanban_column_end(ui: *mut cui_ctx, );
     pub fn cui_kanban_end(ui: *mut cui_ctx, move_: *mut cui_kanban_move) -> bool;
@@ -3316,7 +3316,6 @@ extern "C" {
     pub fn cui_multi_select_ex(ui: *mut cui_ctx, id: *const c_char, items: *const *const c_char, count: i32, selected: *mut bool, opts: *const cui_multi_select_opts) -> bool;
     // Seconds until CUI wants a frame (for caret blink, tooltips, toasts).
     pub fn cui_next_wakeup(ui: *mut cui_ctx, ) -> f32;
-    // width default 184
     pub fn cui_node_begin_ex(ui: *mut cui_ctx, node_id: i32, x: *mut f32, y: *mut f32, title: *const c_char, opts: *const cui_node_opts) -> bool;
     // A row for ordinary components. They are laid out at 100% and scaled with
     pub fn cui_node_content_begin(ui: *mut cui_ctx, );
@@ -3342,7 +3341,6 @@ extern "C" {
     pub fn cui_path_bar_menu_begin(ui: *mut cui_ctx, id: *const c_char, segment: *mut i32) -> bool;
     pub fn cui_path_bar_menu_end(ui: *mut cui_ctx, );
     pub fn cui_path_has_extension(path: *const c_char, accept: *const c_char) -> bool;
-    // job indices, or -1
     pub fn cui_pipeline_ex(ui: *mut cui_ctx, id: *const c_char, stages: *const *const c_char, stage_count: i32, jobs: *const cui_pipeline_job, job_count: i32, opts: *const cui_pipeline_opts) -> cui_pipeline_result;
     pub fn cui_popover_begin(ui: *mut cui_ctx, id: *const c_char, opts: *const cui_popover_opts) -> bool;
     pub fn cui_popover_close(ui: *mut cui_ctx, id: *const c_char);
@@ -3419,7 +3417,6 @@ extern "C" {
     // A message; `tone` colors its icon.
     pub fn cui_status_bar_text_ex(ui: *mut cui_ctx, text: *const c_char, opts: *const cui_status_item_opts);
     pub fn cui_status_button_ex(ui: *mut cui_ctx, label: *const c_char, status: c_int, opts: *const cui_status_button_opts) -> bool;
-    // page is 0 based
     pub fn cui_stepper(ui: *mut cui_ctx, steps: *const *const c_char, count: i32, current: i32);
     pub fn cui_sw_create() -> *mut c_void;
     pub fn cui_sw_destroy(r: *mut c_void);
@@ -3440,8 +3437,8 @@ extern "C" {
     pub fn cui_terminal_clear(t: *mut cui_terminal_buffer);
     pub fn cui_terminal_ex(ui: *mut cui_ctx, id: *const c_char, t: *mut cui_terminal_buffer, opts: *const cui_terminal_opts) -> cui_terminal_result;
     pub fn cui_terminal_init(t: *mut cui_terminal_buffer, text: *mut c_char, text_cap: usize, lines: *mut cui_terminal_line, line_cap: i32);
-    // len -1: up to the terminator
     pub fn cui_terminal_printf(t: *mut cui_terminal_buffer, fmt: *const c_char, ...);
+    // len -1: up to the terminator
     pub fn cui_terminal_write(t: *mut cui_terminal_buffer, data: *const c_char, len: i32);
     pub fn cui_test_explorer_ex(ui: *mut cui_ctx, id: *const c_char, items: *const cui_test_item, count: i32, opts: *const cui_test_explorer_opts) -> cui_test_explorer_result;
     pub fn cui_textf(ui: *mut cui_ctx, fmt: *const c_char, ...);
@@ -3465,6 +3462,7 @@ extern "C" {
     pub fn cui_toolbar_button_ex(ui: *mut cui_ctx, icon: *const c_char, opts: *const cui_tool_opts) -> bool;
     pub fn cui_toolbar_end(ui: *mut cui_ctx, );
     pub fn cui_toolbar_separator(ui: *mut cui_ctx, );
+    // pushes the following items to the right
     pub fn cui_toolbar_spacer(ui: *mut cui_ctx, );
     // What happened this frame: one of CUI_TOUR_*.
     pub fn cui_tour_ex(ui: *mut cui_ctx, id: *const c_char, steps: *const cui_tour_step, count: i32, step: *mut i32, opts: *const cui_tour_opts) -> i32;
@@ -3473,24 +3471,26 @@ extern "C" {
     pub fn cui_tree_begin(ui: *mut cui_ctx, label: *const c_char, open: *mut bool, opts: *const cui_tree_opts) -> bool;
     // Tree cell: indentation, a disclosure chevron and a label, for tree tables
     pub fn cui_tree_cell(ui: *mut cui_ctx, label: *const c_char, depth: i32, has_children: bool, open: *mut bool, icon: *const c_char) -> bool;
+    // the node created by the last cui_tree_begin was clicked
     pub fn cui_tree_clicked(ui: *mut cui_ctx, ) -> bool;
     pub fn cui_tree_end(ui: *mut cui_ctx, );
     pub fn cui_treemap_ex(ui: *mut cui_ctx, id: *const c_char, items: *const cui_viz_item, count: i32, opts: *const cui_treemap_opts) -> i32;
     // Sorts every sibling list (stable) by cmp, relinking the nodes. Returns
     pub fn cui_tree_sort(nodes: *mut cui_tree_node, node_count: i32, root: i32, cmp: Option<unsafe extern "C" fn(*mut c_void, i32, i32) -> i32>, user: *mut c_void) -> i32;
     pub fn cui_tree_table_begin_ex(ui: *mut cui_ctx, id: *const c_char, columns: *const cui_grid_column, column_count: i32, nodes: *mut cui_tree_node, node_count: i32, opts: *const cui_tree_table_opts);
-    pub fn cui_tree_table_depth(ui: *mut cui_ctx, ) -> i32;
     // depth of the current row, 0 at the top
+    pub fn cui_tree_table_depth(ui: *mut cui_ctx, ) -> i32;
     pub fn cui_tree_table_end(ui: *mut cui_ctx, ) -> cui_tree_table_events;
     // The first cell: indentation, guides, the chevron, an icon and the name
     pub fn cui_tree_table_name(ui: *mut cui_ctx, label: *const c_char, icon: *const c_char);
     // The next row in view: returns its node, or -1 when done. Then build its
     pub fn cui_tree_table_row(ui: *mut cui_ctx, ) -> i32;
-    // "Today"
+    // bouncing dots
     pub fn cui_typing_indicator(ui: *mut cui_ctx, name: *const c_char);
     pub fn cui_uptime_ex(ui: *mut cui_ctx, id: *const c_char, services: *const cui_uptime_service, count: i32, opts: *const cui_uptime_opts) -> cui_uptime_result;
-    pub fn cui_url_params(url: *const c_char, pairs: *mut cui_kv_pair, cap: i32) -> i32;
     // returns the pairs written
+    pub fn cui_url_params(url: *const c_char, pairs: *mut cui_kv_pair, cap: i32) -> i32;
+    // enabled pairs; false when it did not fit
     pub fn cui_url_set_params(url: *mut c_char, cap: usize, pairs: *const cui_kv_pair, count: i32) -> bool;
     // Virtual list: only the visible rows are built, so lists with a million
     pub fn cui_virtual_list_begin(ui: *mut cui_ctx, id: *const c_char, count: i32, row_height: f32, height: cui_size, first: *mut i32, last: *mut i32);

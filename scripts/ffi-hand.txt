@@ -26,6 +26,10 @@ cui_code_editor_ex
 cui_data_grid_cell_edit
 cui_dock_save
 cui_emoji_font_load_memory
+cui_font_add_fallback
+cui_font_load_file
+cui_font_load_memory
+cui_font_set_role
 cui_input_file_drop
 cui_path_bar_ex
 cui_prop_enum_ex

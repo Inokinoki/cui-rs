@@ -2,9 +2,10 @@
 //! generated opts structs. Hand-bound functions (scripts/ffi-hand.txt)
 //! are in ext.rs instead. Do not edit by hand.
 //!
-//! `ffi::*` parameters keep their raw pointers: C reads them (and some
-//! `format` fields go to printf as they stand), so they must point at
-//! memory that lives as long as the call needs — see the crate docs.
+//! `ffi::*` parameters keep their raw pointers: C reads them, so they
+//! must point at memory that lives as long as the call needs — see the
+//! crate docs. A raw opts struct's `format` fields go to printf as
+//! they stand, so the methods taking one check them before the call.
 #![allow(missing_docs, unused_variables, clippy::too_many_arguments)]
 use crate::Ui;
 use cui_sys as ffi;
@@ -67,6 +68,7 @@ impl<'a> Ui<'a> {
 
     /// cui_bar_list_ex
     pub fn bar_list(&self, id: impl AsRef<str>, items: &[ffi::cui_viz_item], opts: &ffi::cui_bar_list_opts) -> i32 {
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_bar_list_ex(self.ctx, self.arena.cstr(id.as_ref()), items.as_ptr(), items.len() as c_int, opts) }
     }
 
@@ -89,11 +91,13 @@ impl<'a> Ui<'a> {
     pub fn calendar_heatmap(&self, id: impl AsRef<str>, start: ffi::cui_date, values: &[f32], days: i32, opts: &ffi::cui_calendar_heatmap_opts) -> i32 {
         let need = (days as i64).max(0) as usize;
         assert!(need <= values.len(), "cui_calendar_heatmap_ex: `values` holds fewer elements than its dimension parameters require");
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_calendar_heatmap_ex(self.ctx, self.arena.cstr(id.as_ref()), start, values.as_ptr(), days, opts) }
     }
 
     /// Returns the candle under the crosshair (pointer or keys), or -1.
     pub fn candlestick(&self, id: impl AsRef<str>, candles: &[ffi::cui_candle], opts: &ffi::cui_candlestick_opts) -> i32 {
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_candlestick_ex(self.ctx, self.arena.cstr(id.as_ref()), candles.as_ptr(), candles.len() as c_int, opts) }
     }
 
@@ -199,6 +203,7 @@ impl<'a> Ui<'a> {
 
     /// cui_counter_ex
     pub fn counter(&self, id: impl AsRef<str>, value: f64, opts: &ffi::cui_counter_opts) {
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_counter_ex(self.ctx, self.arena.cstr(id.as_ref()), value, opts) }
     }
 
@@ -369,6 +374,7 @@ impl<'a> Ui<'a> {
 
     /// cui_fader_ex
     pub fn fader(&self, id: impl AsRef<str>, value: &mut f32, min: f32, max: f32, opts: &ffi::cui_fader_opts) -> bool {
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_fader_ex(self.ctx, self.arena.cstr(id.as_ref()), value, min, max, opts) }
     }
 
@@ -389,6 +395,7 @@ impl<'a> Ui<'a> {
 
     /// cui_funnel_ex
     pub fn funnel(&self, id: impl AsRef<str>, stages: &[ffi::cui_viz_item], opts: &ffi::cui_funnel_opts) -> i32 {
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_funnel_ex(self.ctx, self.arena.cstr(id.as_ref()), stages.as_ptr(), stages.len() as c_int, opts) }
     }
 
@@ -417,11 +424,6 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_get_strings(self.ctx) }
     }
 
-    /// cui_gradient_editor_ex
-    pub fn gradient_editor(&self, id: impl AsRef<str>, stops: &mut [ffi::cui_gradient_stop], count: &mut i32, opts: &ffi::cui_gradient_opts) -> ffi::cui_gradient_result {
-        unsafe { ffi::cui_gradient_editor_ex(self.ctx, self.arena.cstr(id.as_ref()), stops.as_mut_ptr(), count, stops.len() as c_int, opts) }
-    }
-
     /// cui_gradient_text_ex
     pub fn gradient_text(&self, text: impl AsRef<str>, opts: &ffi::cui_gradient_text_opts) {
         unsafe { ffi::cui_gradient_text_ex(self.ctx, self.arena.cstr(text.as_ref()), opts) }
@@ -436,6 +438,7 @@ impl<'a> Ui<'a> {
     pub fn heatmap(&self, id: impl AsRef<str>, values: &[f32], rows: i32, cols: i32, opts: &ffi::cui_heatmap_opts) -> i32 {
         let need = ((rows as i64) * (cols as i64)).max(0) as usize;
         assert!(need <= values.len(), "cui_heatmap_ex: `values` holds fewer elements than its dimension parameters require");
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_heatmap_ex(self.ctx, self.arena.cstr(id.as_ref()), values.as_ptr(), rows, cols, opts) }
     }
 
@@ -451,6 +454,7 @@ impl<'a> Ui<'a> {
 
     /// cui_histogram_slider_ex
     pub fn histogram_slider(&self, label: impl AsRef<str>, bins: &[f32], lo: &mut f32, hi: &mut f32, min: f32, max: f32, opts: &ffi::cui_histogram_opts) -> bool {
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_histogram_slider_ex(self.ctx, self.arena.cstr(label.as_ref()), bins.as_ptr(), bins.len() as c_int, lo, hi, min, max, opts) }
     }
 
@@ -591,14 +595,8 @@ impl<'a> Ui<'a> {
 
     /// cui_knob_ex
     pub fn knob(&self, id: impl AsRef<str>, value: &mut f32, min: f32, max: f32, opts: &ffi::cui_knob_opts) -> bool {
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_knob_ex(self.ctx, self.arena.cstr(id.as_ref()), value, min, max, opts) }
-    }
-
-    /// Returns true when the clip light was clicked to clear it.
-    pub fn level_meter(&self, id: impl AsRef<str>, levels: &[f32], channels: i32, opts: &ffi::cui_level_meter_opts) -> bool {
-        let need = (channels as i64).max(0) as usize;
-        assert!(need <= levels.len(), "cui_level_meter_ex: `levels` holds fewer elements than its dimension parameters require");
-        unsafe { ffi::cui_level_meter_ex(self.ctx, self.arena.cstr(id.as_ref()), levels.as_ptr(), channels, opts) }
     }
 
     /// cui_loader_ex
@@ -783,33 +781,31 @@ impl<'a> Ui<'a> {
 
     /// cui_prop_bool_ex
     pub fn prop_bool(&self, label: impl AsRef<str>, value: &mut bool, opts: &ffi::cui_prop_opts) -> bool {
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_prop_bool_ex(self.ctx, self.arena.cstr(label.as_ref()), value, opts) }
     }
 
     /// A swatch and hex value that opens the color picker.
     pub fn prop_color(&self, label: impl AsRef<str>, value: &mut ffi::cui_color, opts: &ffi::cui_prop_opts) -> bool {
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_prop_color_ex(self.ctx, self.arena.cstr(label.as_ref()), value, opts) }
     }
 
     /// cui_prop_float_ex
     pub fn prop_float(&self, label: impl AsRef<str>, value: &mut f32, opts: &ffi::cui_prop_opts) -> bool {
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_prop_float_ex(self.ctx, self.arena.cstr(label.as_ref()), value, opts) }
     }
 
     /// cui_prop_int_ex
     pub fn prop_int(&self, label: impl AsRef<str>, value: &mut i32, opts: &ffi::cui_prop_opts) -> bool {
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_prop_int_ex(self.ctx, self.arena.cstr(label.as_ref()), value, opts) }
-    }
-
-    /// Compact X, Y (Z, W) scrub fields side by side; value holds 2, 3 or 4 floats.
-    pub fn prop_vec(&self, label: impl AsRef<str>, value: &mut [f32], components: i32, opts: &ffi::cui_prop_opts) -> bool {
-        let need = (components as i64).max(0) as usize;
-        assert!(need <= value.len(), "cui_prop_vec_ex: `value` holds fewer elements than its dimension parameters require");
-        unsafe { ffi::cui_prop_vec_ex(self.ctx, self.arena.cstr(label.as_ref()), value.as_mut_ptr(), components, opts) }
     }
 
     /// cui_radial_gauge_ex
     pub fn radial_gauge(&self, id: impl AsRef<str>, value: f32, min: f32, max: f32, opts: &ffi::cui_radial_gauge_opts) {
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_radial_gauge_ex(self.ctx, self.arena.cstr(id.as_ref()), value, min, max, opts) }
     }
 
@@ -865,16 +861,20 @@ impl<'a> Ui<'a> {
 
     /// cui_ruler_slider_ex
     pub fn ruler_slider(&self, label: impl AsRef<str>, value: &mut f32, min: f32, max: f32, opts: &ffi::cui_ruler_opts) -> bool {
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_ruler_slider_ex(self.ctx, self.arena.cstr(label.as_ref()), value, min, max, opts) }
     }
 
     /// cui_scatter_chart_ex
     pub fn scatter_chart(&self, id: impl AsRef<str>, series: &[ffi::cui_scatter_series], opts: &ffi::cui_scatter_opts) -> i32 {
+        crate::assert_value_format_c(opts.x_format);
+        crate::assert_value_format_c(opts.y_format);
         unsafe { ffi::cui_scatter_chart_ex(self.ctx, self.arena.cstr(id.as_ref()), series.as_ptr(), series.len() as c_int, opts) }
     }
 
     /// cui_scrub_ex
     pub fn scrub(&self, label: impl AsRef<str>, value: &mut f32, min: f32, max: f32, opts: &ffi::cui_scrub_opts) -> bool {
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_scrub_ex(self.ctx, self.arena.cstr(label.as_ref()), value, min, max, opts) }
     }
 
@@ -925,6 +925,7 @@ impl<'a> Ui<'a> {
 
     /// cui_split_bar_ex
     pub fn split_bar(&self, id: impl AsRef<str>, items: &[ffi::cui_viz_item], opts: &ffi::cui_split_bar_opts) -> i32 {
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_split_bar_ex(self.ctx, self.arena.cstr(id.as_ref()), items.as_ptr(), items.len() as c_int, opts) }
     }
 
@@ -1080,6 +1081,7 @@ impl<'a> Ui<'a> {
 
     /// What happened this frame: one of CUI_TOUR_*.
     pub fn tour(&self, id: impl AsRef<str>, steps: &[ffi::cui_tour_step], step: &mut i32, opts: &ffi::cui_tour_opts) -> i32 {
+        crate::assert_count_format_c(opts.count_format);
         unsafe { ffi::cui_tour_ex(self.ctx, self.arena.cstr(id.as_ref()), steps.as_ptr(), steps.len() as c_int, step, opts) }
     }
 
@@ -1110,6 +1112,7 @@ impl<'a> Ui<'a> {
 
     /// cui_treemap_ex
     pub fn treemap(&self, id: impl AsRef<str>, items: &[ffi::cui_viz_item], opts: &ffi::cui_treemap_opts) -> i32 {
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_treemap_ex(self.ctx, self.arena.cstr(id.as_ref()), items.as_ptr(), items.len() as c_int, opts) }
     }
 
@@ -1160,6 +1163,7 @@ impl<'a> Ui<'a> {
 
     /// cui_waffle_ex
     pub fn waffle(&self, id: impl AsRef<str>, items: &[ffi::cui_viz_item], opts: &ffi::cui_waffle_opts) -> i32 {
+        crate::assert_value_format_c(opts.format);
         unsafe { ffi::cui_waffle_ex(self.ctx, self.arena.cstr(id.as_ref()), items.as_ptr(), items.len() as c_int, opts) }
     }
 

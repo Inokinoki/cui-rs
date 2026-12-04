@@ -1239,7 +1239,10 @@ fn page_grid(ui: &mut Ui, g: &mut Gallery) {
         sort: &mut m.people_sort,
         ..Default::default()
     };
-    if ui.data_grid_begin("people", &cols, 2000, &mut f0, &mut l0, &o) {
+    // SAFETY: `selected` points into the app state (`m.people_sel`) and
+    // `sort` into `m.people_sort`, both alive across the grid; the other
+    // opts pointers are null.
+    if unsafe { ui.data_grid_begin("people", &cols, 2000, &mut f0, &mut l0, &o) } {
         for r in f0..l0 {
             let ix = m.order_ix[r as usize];
             ui.data_grid_row(r);

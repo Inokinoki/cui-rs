@@ -126,7 +126,7 @@ which has no portable Rust spelling (use `cui_log_append` or
   discipline C's `char buf[96]` gives; container scopes are closures with
   panic-safe begin/end guards.
 - **Generated layer** (`cui-sys/src/gen.rs` + `cui/src/gen_safe.rs`, 319
-  extern functions + 235 structs, 230 thin methods): the full second-wave
+  extern functions + 235 structs, 227 thin methods): the full second-wave
   gallery surface — kanban, dock, terminal, data grid (with editing),
   carousel, card stacks, code blocks, JSON viewer, blame, coverage, API
   explorer, feature flags, test explorer, stack traces, trace viewer,
@@ -150,16 +150,18 @@ The generated methods are "thin safe": `impl AsRef<str>` for strings (via
 the frame arena), `&mut String` for editable buffers (UTF-8 re-validated
 after the call), slices for pointer+count pairs, and raw `ffi::*_opts`
 structs for options — construct them with `..Default::default()` and the
-public [`Arena`](cui/src/arena.rs) for any string pointers. Two things
-stay yours to get right there: the pointers C keeps past the call (above),
-and their `format` fields, which go to printf with one `double` — `%%` and
-a float conversion only. (The hand-written options check theirs; a `%s`
-there panics.) A function whose pointers a thin wrapper cannot vouch for —
-a bare `const void *`, a text buffer with an `int` capacity — is not
-wrapped: `scripts/gen_ffi.py` leaves it for a hand-written method. The
-renderer SPI (bring your own window) is declared in the FFI. Adding a
-component is mechanical — extend `scripts/ffi-manifest.txt`, re-run
-`scripts/gen_ffi.py` — see the git history for the pattern.
+public [`Arena`](cui/src/arena.rs) for any string pointers. One thing
+stays yours to get right there: the pointers C keeps past the call
+(above). Their `format` fields go to printf with one `double` — `%%` and a
+float conversion only — and the binding checks them before the call, raw
+opts structs included (a `%s` panics; `tour`'s `count_format` instead
+takes two ints and is checked as such). A function whose pointers a thin
+wrapper cannot vouch for — a bare `const void *`, a text buffer with an
+`int` capacity — is not wrapped: `scripts/gen_ffi.py` leaves it for a
+hand-written method. The renderer SPI (bring your own window) is declared
+in the FFI. Adding a component is mechanical — extend
+`scripts/ffi-manifest.txt`, re-run `scripts/gen_ffi.py` — see the git
+history for the pattern.
 
 ## Platform notes
 

@@ -252,6 +252,10 @@ impl<'a> crate::Ui<'a> {
     ///
     /// When `T` is over-aligned (more than 16 bytes) for CUI's snapshot.
     ///
+    /// A panic in `paint` (or in any [`CanvasUi`] call it makes, e.g. text
+    /// with an interior NUL byte) unwinds across the C callback, which
+    /// aborts the process — keep `paint` non-panicking.
+    ///
     /// Borrowed data does not compile:
     ///
     /// ```compile_fail

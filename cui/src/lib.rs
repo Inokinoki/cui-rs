@@ -60,7 +60,9 @@
 //! hands to `vsnprintf` with one `double`: `%%` and one float conversion
 //! (`"%.1f"`) are all it may hold — anything else makes printf read an
 //! argument that was never passed. The option structs of this crate check
-//! theirs and panic on the rest.
+//! theirs and panic on the rest, and so does every method that takes a raw
+//! opts struct (`tour`'s `count_format` is the exception: C passes it two
+//! ints, and that is all it may hold).
 //!
 //! State owned by CUI (scroll positions, focus, hover fades) is keyed by
 //! each widget's id — see the "Identity" notes in the C header:
@@ -223,15 +225,77 @@ fn cstring(s: &str) -> Vec<u8> {
 /// C formats the value with `cui__frame_printf(ui, fmt, (double)v)`, so the
 /// format must ask for one `double` and nothing else: a `%s`, `%n` or `%d`
 /// makes printf read an argument that was never passed. Panics on anything
-/// else, and on widths over 99 (the text is built in frame memory).
+/// else; a width or precision over 99 is refused as implausible for a value
+/// label (a heuristic, not a memory-safety bound — printf sizes its own
+/// output).
 pub(crate) fn assert_value_format(s: &str) {
     if let Err(bad) = check_value_format(s) {
         panic!("CUI value format {s:?}: {bad}");
     }
 }
 
+/// Checks a raw opts struct's `format` / `x_format` / `y_format` field, a
+/// raw C string, before the call hands the struct to C (see
+/// [`assert_value_format`]). Null — the option off — is fine.
+pub(crate) fn assert_value_format_c(fmt: *const c_char) {
+    if let Some(s) = c_format_str(fmt) {
+        if let Err(bad) = check_value_format(&s) {
+            panic!("CUI raw value format {s:?}: {bad}");
+        }
+    }
+}
+
+/// Checks a raw opts struct's `count_format` (C's `cui_tour_opts`): C
+/// formats it with two plain ints, so at most two int conversions is all it
+/// may hold. Null is fine.
+pub(crate) fn assert_count_format_c(fmt: *const c_char) {
+    if let Some(s) = c_format_str(fmt) {
+        if let Err(bad) = check_count_format(&s) {
+            panic!("CUI raw count format {s:?}: {bad}");
+        }
+    }
+}
+
+/// The C string at `fmt`, if any — null means the option is off. Panics on
+/// invalid UTF-8: CUI strings are UTF-8 by contract, and the check would
+/// otherwise split a multi-byte character.
+fn c_format_str(fmt: *const c_char) -> Option<String> {
+    if fmt.is_null() {
+        return None;
+    }
+    let bytes = unsafe { core::ffi::CStr::from_ptr(fmt) }.to_bytes();
+    Some(
+        core::str::from_utf8(bytes)
+            .unwrap_or_else(|_| panic!("CUI format is not UTF-8: {bytes:?}"))
+            .to_owned(),
+    )
+}
+
 /// What is wrong with `s` as a one-value printf format.
 fn check_value_format(s: &str) -> Result<(), &'static str> {
+    check_format_for(
+        s,
+        b"fFeEgGaA",
+        1,
+        "only a float conversion is allowed (%f, %e, %g, ... with the flags -+ #0, a width and a precision): CUI passes one double",
+        "more than one conversion: CUI passes one double",
+    )
+}
+
+/// What is wrong with `s` as a two-int printf format (`count_format`).
+fn check_count_format(s: &str) -> Result<(), &'static str> {
+    check_format_for(
+        s,
+        b"diuxX",
+        2,
+        "only int conversions are allowed (%d, %i, %u, %x, %X with the flags -+ #0, a width and a precision): CUI passes two ints",
+        "more than two conversions: CUI passes two ints",
+    )
+}
+
+/// What is wrong with `s` as a printf format that gets at most `max`
+/// arguments, each a conversion out of `allowed`.
+fn check_format_for(s: &str, allowed: &[u8], max: usize, not_allowed: &'static str, too_many: &'static str) -> Result<(), &'static str> {
     let b = s.as_bytes();
     let mut i = 0;
     let mut conversions = 0;
@@ -252,18 +316,25 @@ fn check_value_format(s: &str) -> Result<(), &'static str> {
         if b.get(i) == Some(&b'.') {
             i = digits_at_most(b, i + 1)?;
         }
-        // `l` changes nothing for printf's float conversions (`%lf`); every
-        // other length modifier changes what printf reads
-        if b.get(i) == Some(&b'l') {
-            i += 1;
+        // A length modifier changes what printf reads, and CUI passes plain
+        // values. `l` is the one exception for the float conversions
+        // (`%lf` reads the same slot as `%f`).
+        if let Some(&c) = b.get(i) {
+            if b"lhqzjt".contains(&c) {
+                if allowed.contains(&b'f') && c == b'l' {
+                    i += 1;
+                } else {
+                    return Err("a length modifier changes what printf reads, and CUI passes plain arguments");
+                }
+            }
         }
         match b.get(i) {
-            Some(c) if b"fFeEgGaA".contains(c) => i += 1,
-            _ => return Err("only a float conversion is allowed (%f, %e, %g, ... with the flags -+ #0, a width and a precision): CUI passes one double"),
+            Some(c) if allowed.contains(c) => i += 1,
+            _ => return Err(not_allowed),
         }
         conversions += 1;
-        if conversions > 1 {
-            return Err("more than one conversion: CUI passes one double");
+        if conversions > max {
+            return Err(too_many);
         }
     }
     Ok(())
@@ -1385,9 +1456,27 @@ mod soundness_regressions {
 
     #[test]
     fn value_formats_that_reach_other_arguments() {
-        // read one (%s, %d, %*f), write through one (%n), or build a huge string
+        // read one (%s, %d, %*f) or write through one (%n); the over-99
+        // widths are refused as implausible, not as memory-unsafe
         for bad in ["%s", "%d", "%i", "%n", "%c", "%p", "%Lf", "%hhd", "%*f", "%.*f", "%1$f", "%.1f %.1f", "%", "%.1f%", "%200f", "%.100f", "abc%"] {
             assert!(check_value_format(bad).is_err(), "{bad:?} must be refused");
+        }
+    }
+
+    #[test]
+    fn count_formats_cui_can_print() {
+        // count_format gets two ints (C's default is "%d of %d")
+        for ok in ["%d of %d", "%d", "step %i of %u", "%x", "%2d of %-4d", "no conversions", "100%%"] {
+            check_count_format(ok).unwrap_or_else(|e| panic!("{ok:?}: {e}"));
+        }
+    }
+
+    #[test]
+    fn count_formats_that_reach_other_arguments() {
+        // read a pointer (%s), a double (%f), a third int, or a wider slot
+        // (%ld); a dangling % reads whatever follows the format
+        for bad in ["%s", "%f", "%.1f", "%d %d %d", "%ld", "%*d", "%", "%d of %d%", "%n"] {
+            assert!(check_count_format(bad).is_err(), "{bad:?} must be refused");
         }
     }
 
@@ -1471,6 +1560,105 @@ mod soundness_regressions {
         frame(|ui| {
             assert!(!ui.emoji_font_load_memory(&[]));
             assert!(!ui.emoji_font_load_memory(&[0u8; 16]));
+        });
+    }
+
+    #[test]
+    fn a_gradient_editor_count_past_the_slice_is_refused() {
+        frame(|ui| {
+            let mut stops = [ffi::cui_gradient_stop::default(); 2];
+            let mut count = 2;
+            ui.gradient_editor("g", &mut stops, &mut count, &Default::default());
+        });
+        // C reads `count` stops before it ever looks at the capacity: this
+        // read past the slice
+        let mut count = 5;
+        assert!(panics_before_cui(|ui| {
+            let mut stops = [ffi::cui_gradient_stop::default(); 2];
+            let _ = ui.gradient_editor("g", &mut stops, &mut count, &Default::default());
+        }));
+    }
+
+    #[test]
+    fn an_empty_prop_vec_slice_is_refused_but_an_empty_level_slice_is_silence() {
+        // prop_vec: C clamps the count up to at least one and reads the
+        // first entry — an empty slice's pointer is dangling
+        assert!(panics_before_cui(|ui| {
+            let _ = ui.prop_vec("v", &mut [], 0, &Default::default());
+        }));
+        // level_meter: the empty slice goes to C as NULL, its silence path
+        frame(|ui| {
+            let _ = ui.prop_vec("v", &mut [0.; 4], 2, &Default::default());
+            let _ = ui.level_meter("m", &[], 0, &Default::default());
+            let _ = ui.level_meter("m", &[], 4, &Default::default());
+            let _ = ui.level_meter("m", &[0.; 2], 2, &Default::default());
+        });
+        // a short non-empty slice is refused: C clamps the channel count
+        // into 1..=8 and indexes the slice by it
+        assert!(panics_before_cui(|ui| {
+            let _ = ui.level_meter("m", &[0.; 2], 100, &Default::default());
+        }));
+    }
+
+    #[test]
+    fn a_dot_chart_count_past_the_series_is_refused() {
+        let series = [DotSeries { values: &[1., 2.], name: None, accent: false }];
+        frame(|ui| {
+            let _ = ui.dot_chart("d", &series, 2, &Default::default());
+        });
+        // C copies `count` values out of every series that has any: this
+        // read past the slice
+        assert!(panics_before_cui(|ui| {
+            let _ = ui.dot_chart("d", &series, 100, &Default::default());
+        }));
+        // an empty series is passed as NULL and skipped by C, so it is fine
+        let mixed = [DotSeries { values: &[], name: None, accent: false }, series[0]];
+        frame(|ui| {
+            let _ = ui.dot_chart("d", &mixed, 2, &Default::default());
+        });
+    }
+
+    #[test]
+    fn image_create_refuses_a_size_that_wraps() {
+        // (32768 * 32768 * 4) as i32 wrapped to 0 in release, so an empty
+        // slice passed the old length check and C read the size off the
+        // dangling pointer
+        assert!(panics_before_cui(|ui| {
+            ui.image_create(32768, 32768, &[]);
+        }));
+        assert!(panics_before_cui(|ui| {
+            ui.image_create(-1, 4, &[0; 16]);
+        }));
+        frame(|ui| {
+            ui.image_create(2, 2, &[0; 16]);
+        });
+    }
+
+    #[test]
+    fn a_raw_opts_format_reaching_other_arguments_is_refused() {
+        let mut v = 0.5f32;
+        let (mut lo, mut hi) = (0.25f32, 0.75f32);
+        // the generated methods check a raw opts struct's format fields
+        // before the call: a %s reads a pointer that was never passed
+        assert!(panics_before_cui(|ui| {
+            let o = ffi::cui_prop_opts { format: c"%s".as_ptr(), ..Default::default() };
+            let _ = ui.prop_float("p", &mut v, &o);
+        }));
+        assert!(panics_before_cui(|ui| {
+            let o = ffi::cui_histogram_opts { format: c"%s".as_ptr(), ..Default::default() };
+            let _ = ui.histogram_slider("h", &[1., 2.], &mut lo, &mut hi, 0., 1., &o);
+        }));
+        // count_format gets two ints: a float conversion reads a slot C
+        // never filled
+        assert!(panics_before_cui(|ui| {
+            let o = ffi::cui_tour_opts { count_format: c"%f".as_ptr(), ..Default::default() };
+            let _ = ui.tour("t", &[ffi::cui_tour_step::default(); 2], &mut 0, &o);
+        }));
+        frame(|ui| {
+            let o = ffi::cui_tour_opts { count_format: c"%d of %d".as_ptr(), ..Default::default() };
+            let _ = ui.tour("t", &[ffi::cui_tour_step::default(); 2], &mut 0, &o);
+            // null format fields are the option turned off
+            let _ = ui.prop_float("p", &mut v, &Default::default());
         });
     }
 }

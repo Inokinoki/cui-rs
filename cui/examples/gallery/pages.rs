@@ -780,7 +780,7 @@ pub fn page_data(ui: &mut Ui, g: &mut Gallery) {
                 ui.icon(cui::ICON_FILE_TEXT, 16., Color::TEXT_MUTED);
                 ui.text_with(format!("Invoice 2026-{:05}", 10000 - i), &Text { nowrap: true, width: Size::FILL, tabular: true, ..Default::default() });
                 ui.text_with(amount, &Text { size: 13., tabular: true, nowrap: true, ..Default::default() });
-                let due = (h >> 20).is_multiple_of(5);
+                let due = (h >> 20) % 5 == 0; // % instead of is_multiple_of: keeps the package at rust-version 1.81
                 ui.text_with(
                     if due { "Due" } else { "Paid" },
                     &Text { size: 12., color: Color::TEXT_MUTED, nowrap: true, width: Size::px(32.), ..Default::default() },

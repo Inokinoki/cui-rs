@@ -595,6 +595,28 @@ def main():
     def text_len(name):
         return f"c_int::try_from({name}.as_ref().len()).unwrap_or(c_int::MAX)"
 
+    # The printf format fields of an opts struct, as (kind, field) pairs:
+    # ("value", name) go to printf with one double (checked by
+    # assert_value_format_c), ("count", name) — tour's count_format — with
+    # two ints (assert_count_format_c). A method that takes the raw struct
+    # checks them before the call.
+    def opts_format_fields(tname):
+        out = []
+        for f in h.structs.get(tname, ([], 0))[0]:
+            for one in expand_field(f):
+                p = parse_param(one)
+                if p is None or p[2] != "const_ptr" or p[0] != "char":
+                    continue
+                if p[1] == "count_format":
+                    out.append(("count", p[1]))
+                elif p[1] == "format" or p[1].endswith("_format"):
+                    out.append(("value", p[1]))
+        return out
+
+    def format_checks(pname, tname):
+        return [f"crate::assert_{'count' if kind == 'count' else 'value'}_format_c({pname}.{field});"
+                for kind, field in opts_format_fields(tname)]
+
     # A `const` pointer to plain data (void, bytes, floats) that no adjacent
     # count turns into a slice: as a single reference, C reads past it
     # (cui_emoji_font_load_memory). Not wrappable without a hand-written method.
@@ -810,6 +832,7 @@ def main():
             safe.append("    /// " + (doc_first_line(doc) or entry))
             sig = []
             begin_args = []
+            checks = []
             skip_next = False
             dropped_len = ""
             dropped_ctype = "int"
@@ -828,6 +851,7 @@ def main():
                     skip_next = False
                     if dropped_text:
                         begin_args.append(text_len(dropped_text))
+                        dropped_text = ""
                         continue
                     if dropped_ctype == "size_t":
                         begin_args.append(f"{dropped_len}.len()")
@@ -842,6 +866,7 @@ def main():
                     skip_next = True
                     dropped_len = pname
                     dropped_ctype = plist_all[i + 1][0]
+                    dropped_text = ""
                 rt = ffi_type(ctype)
                 if pair is not None:
                     elem = f"ffi::{rt}" if rt.startswith("cui_") or rt.startswith("cui__") else rt
@@ -866,6 +891,7 @@ def main():
                 elif ptr == "const_ptr" and rt.startswith("cui_"):
                     sig.append(f"{pname}: &ffi::{rt}")
                     begin_args.append(pname)
+                    checks.extend(format_checks(pname, rt))
                 elif ptr == "const_ptr":
                     sig.append(f"{pname}: &{rt}")
                     begin_args.append(pname)
@@ -880,6 +906,7 @@ def main():
                     begin_args.append(pname)
             cond = "let shown = unsafe {" if kind == "if" else "unsafe {"
             safe.append(f"    pub fn {mname}(&self{', ' + ', '.join(sig) if sig else ''}, f: impl FnOnce(&mut Ui)) {{")
+            safe.extend(f"        {line}" for line in checks)
             safe.append(f"        {cond} ffi::{begin}(self.ctx{', ' if begin_args else ''}{', '.join(begin_args)}) }};")
             if kind == "if":
                 safe.append("        if shown {")
@@ -927,7 +954,11 @@ def main():
             # A lone mutable buffer whose capacity arrives as a later `cap`
             # or `capacity` int (cui_diff_view_rows' `rows, first, cap`;
             # cui_gradient_editor's `stops, count, capacity`): take a slice
-            # and size the call from the slice itself.
+            # and size the call from the slice itself. Only sound when that
+            # int is a pure upper bound: gradient_editor's `count` is also
+            # C's read length (C indexes `stops` by `*count` before it looks
+            # at the capacity), so it is hand-bound and asserts `*count`
+            # against the slice instead (scripts/ffi-hand.txt).
             cap_rule = None
             scalar = {"int", "uint", "unsigned", "size_t", "int32_t", "uint32_t",
                       "int64_t", "uint64_t", "float", "double", "bool"}
@@ -964,6 +995,7 @@ def main():
                     skip_next = False
                     if dropped_text:
                         call.append(text_len(dropped_text))
+                        dropped_text = ""
                         continue
                     if dropped_ctype == "size_t":
                         call.append(f"{dropped_len}.len()")  # len() is already usize
@@ -987,10 +1019,16 @@ def main():
                     skip_next = True
                     dropped_len = pname
                     dropped_ctype = plist[i + 1][0]
+                    dropped_text = ""
                 if pair == "keep":
                     # C indexes the slice by the adjacent int dimension(s);
                     # assert the read extent up front so a short slice panics
-                    # instead of reading past its end
+                    # instead of reading past its end. The assert passes a
+                    # zero count with an empty slice: a C side that clamps
+                    # its dimension UP (cui_level_meter_ex and
+                    # cui_prop_vec_ex read at least one entry, off the
+                    # dangling pointer of an empty slice) must be hand-bound
+                    # and refuse the empty slice instead (ffi-hand.txt).
                     dims = []
                     j = i + 1
                     while j < len(plist) and plist[j][2] == "value" and \
@@ -1016,6 +1054,7 @@ def main():
                 elif ptr == "const_ptr" and rt.startswith("cui_"):
                     sig.append(f"{pname}: &ffi::{rt}")
                     call.append(pname)
+                    prelude.extend(format_checks(pname, rt))
                 elif ptr == "mut_ptr" and rt.startswith("cui_"):
                     sig.append(f"{pname}: &mut ffi::{rt}")
                     call.append(pname)
@@ -1073,9 +1112,10 @@ def main():
         "//! generated opts structs. Hand-bound functions (scripts/ffi-hand.txt)\n"
         "//! are in ext.rs instead. Do not edit by hand.\n"
         "//!\n"
-        "//! `ffi::*` parameters keep their raw pointers: C reads them (and some\n"
-        "//! `format` fields go to printf as they stand), so they must point at\n"
-        "//! memory that lives as long as the call needs — see the crate docs.\n"
+        "//! `ffi::*` parameters keep their raw pointers: C reads them, so they\n"
+        "//! must point at memory that lives as long as the call needs — see the\n"
+        "//! crate docs. A raw opts struct's `format` fields go to printf as\n"
+        "//! they stand, so the methods taking one check them before the call.\n"
         "#![allow(missing_docs, unused_variables, clippy::too_many_arguments)]\n"
         "use crate::Ui;\n"
         "use cui_sys as ffi;\n"

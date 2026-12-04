@@ -17,6 +17,32 @@ Fixed:
   `Tabs::icons` and `Select::icons` are indexed by CUI with the *item*
   count, so one icon for three items read past the slice (a crash). They
   hold one entry per item now, or none.
+- **`gradient_editor` refuses a `count` past the slice** (a crash from safe
+  code). It is hand-written now: C reads `*count` stops before it ever
+  looks at the capacity, so `count` must match `stops` (or be 0 or less
+  for an empty editor).
+- **`level_meter` and `prop_vec` refuse a slice shorter than its count**
+  (each a crash from safe code): C clamps the count up to at least one and
+  reads that many entries, and an empty slice's pointer is dangling. Both
+  are hand-written now, with the one-entry-per-count assert the generated
+  wrappers were missing at the low end. An empty `level_meter` slice is
+  passed as NULL instead of refused — C reads silence, which is what an
+  empty meter means.
+- **`dot_chart` refuses a `count` past the series** (a crash from safe
+  code): C copies `count` values out of *every* series that has any, so a
+  series shorter than `count` read past its slice. (An empty series goes to
+  C as NULL and is skipped, so it is fine.)
+- **`image_create` checks the buffer size without wrapping** (a crash from
+  safe code in release): `(w * h * 4) as i32` overflowed — `32768 × 32768`
+  with an empty slice passed the length check, and C read 4 GiB from the
+  dangling pointer. The byte count is multiplied in `u64` now, and negative
+  dimensions are refused.
+- **Raw opts `format` fields are checked too.** Every method that takes a
+  raw `cui_*_opts` validates its `format` / `x_format` / `y_format` fields
+  before the call — one float conversion, as with the checked option
+  structs (`tour`'s `count_format` gets its own rule: two ints, which is
+  what C passes it). A `%s` arriving through a raw opts struct was still a
+  crash from safe code after the checked structs were covered.
 - **`measure_text`, `draw_emoji` and `emoji_supported` take no `len`**
   (**API change**): C read exactly `len` bytes of the string's copy, so a
   larger `len` read past it. The string's own byte length is passed.
@@ -32,17 +58,13 @@ Fixed:
   runs its loop, as upstream documents.
 - `scripts/gen_ffi.py` leaves a function to a hand-written method when a
   thin wrapper cannot vouch for its pointers (a `const void *` that no
-  count turns into a slice, a text buffer with an `int` capacity), and its
-  `&mut String` wrappers pass the capacity again (the argument was
-  missing).
+  count turns into a slice, a text buffer with an `int` capacity); its
+  buffer wrappers pass the buffer's capacity again (the argument was
+  missing), and a `text, len` parameter pair no longer shadows a later
+  pointer+count pair's length (latent — no current header function
+  combines the two shapes).
 - The crate docs say what a raw `opts` `format` may hold, and that `App`
   stays on its thread.
-
-Also: the headless `frame` helper is shared (`test_support`) and destroys
-its context on a panic; `soundness_regressions` covers the four fixes above
-(each crashed or read out of bounds before); CI runs the tests under
-AddressSanitizer on Linux; the license text of the Lucide icons ships in
-the package (`licenses/`).
 
 - **`Arena` is chunked.** It was one growable `Vec`, so any growth moved
   every pointer already handed out in the frame: `cstr_array` wrote through
@@ -80,6 +102,13 @@ the package (`licenses/`).
   `cursor`, `sort` and `label`/`user`) and reads and writes them up to the
   matching `*_end` — their docs say so now, and so must the columns'
   `title` strings outlive the call.
+- **`data_grid_begin` is `unsafe`** (**API change**): C keeps the pointers
+  inside `opts` and writes through them in every grid call up to
+  `data_grid_end` — the docs said so, but the safe signature could not keep
+  that promise (a safe caller could point `selected` at a temporary and let
+  C write through the dangling pointer at click time). Same rule as
+  `tree_table_begin`. `first`/`last` stay safe: C writes them during the
+  begin call only.
 - **`terminal_init`** is `unsafe` (**API change**): the terminal buffer
   keeps pointers into `text` and `lines` for as long as it is used.
 - **`Ui::state` ids are its own.** The id went to C as given, into the
@@ -132,7 +161,16 @@ Removed:
 - `Ui::state_on_free`: it passed no callback, so C called garbage when the
   state was freed; there is no sound closure story yet.
 
-Also: `scripts/check_png.py` now requires IHDR first, IEND last and a
+Also: the headless `frame` helper is shared (`test_support`) and destroys
+its context on a panic; `soundness_regressions` covers the crash fixes
+above (each crashed or read out of bounds before); CI runs the tests under
+AddressSanitizer on Linux, smokes the examples there too, checks the
+declared MSRV (`cargo +1.81 check`) and pins its nightly so an upstream
+nightly regression does not fail it on its own; the crates declare
+`rust-version = "1.81"`, and `Ui::canvas`'s docs say a panic in the paint
+function aborts the process (it unwinds across a C callback); the license
+text of the Lucide icons ships in the package (`licenses/`);
+`scripts/check_png.py` now requires IHDR first, IEND last and a
 pixel-data length that matches the dimensions.
 
 ## 0.1.3+cui1.4.0

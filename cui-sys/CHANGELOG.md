@@ -82,6 +82,9 @@ Added — the checks that would have caught all of the above:
 
 Changed:
 
+- Both crates declare `rust-version = "1.81"` (workspace-wide): the
+  documented behavior that a panic in a `Ui::canvas` paint callback aborts
+  the process — an unwind across a C callback — is only defined from 1.81.
 - `build.rs` links Cocoa/QuartzCore/OpenGL (macOS) and X11 (Linux) only with
   the `app` feature, the only code that uses them.
 - `build.rs` error messages no longer send crates.io users to `./vendor.sh`
@@ -90,6 +93,11 @@ Changed:
   `build.rs` then refused the pinned version (`declares support for CUI
   []`). It updates the pin keys in place now, and says when `supported`
   does not list the new version.
+- `vendor.sh --fetch` downloaded straight into `cui-sys/c/`, so a digest
+  mismatch left unverified files in the tree (which `build.rs` then
+  compiled with a warning). It verifies in a staging directory first and
+  only then replaces the cache, and names its checksum tool: `sha256sum`,
+  falling back to `shasum -a 256` (macOS ships no `sha256sum`).
 - The license texts of the embedded fonts and icons (Inter and Geist: SIL
   OFL 1.1; Lucide: ISC) ship in the package as `licenses/`, copied from the
   pinned release's `assets/fonts/` by `vendor.sh --pin`.

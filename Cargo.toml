@@ -4,6 +4,7 @@ members = ["cui-sys", "cui"]
 
 [workspace.package]
 edition = "2021"
+rust-version = "1.81"
 authors = ["Inoki <veyx.shaw@gmail.com>"]
 license = "MIT"
 repository = "https://github.com/Inokinoki/cui-rs"

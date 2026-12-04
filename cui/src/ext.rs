@@ -370,8 +370,15 @@ impl<'a> crate::Ui<'a> {
 
     /// A dot-matrix chart (C's `cui_dot_chart`). `count` values are spread
     /// evenly from `x_min` to `x_max`; returns clicks and the readout.
+    /// Every non-empty series must hold at least `count` values — C copies
+    /// that many out of each — or the call panics.
     pub fn dot_chart(&mut self, id: impl AsRef<str>, series: &[DotSeries], count: i32, o: &DotChart) -> DotChartResult {
         assert!(!series.is_empty());
+        // C copies `count` values out of every series that has any
+        assert!(
+            count <= 0 || series.iter().all(|s| s.values.is_empty() || count as usize <= s.values.len()),
+            "dot_chart: every series needs `count` values (C reads that many from each)"
+        );
         let flat: Vec<ffi::cui_dot_series> = series.iter().map(|s| s.flatten(self.arena)).collect();
         let fo = o.flatten(self.arena);
         let r = unsafe {
@@ -507,14 +514,23 @@ impl<'a> Ui<'a> {
     /// own frame storage — during this call, so they must be alive for it
     /// ([`Ui::cstr`](crate::Ui::cstr) hands out frame-lived ones).
     ///
-    /// The pointers inside `opts` are not copied: C keeps them and reads
-    /// and writes through them in calls up to `data_grid_end` — `selected`
-    /// on a click (Shift and Ctrl ranges too), `cursor` and `anchor` as
-    /// the keyboard moves, `sort` when a sortable header is clicked. Each
-    /// must point at memory that stays alive and in place until then (do
-    /// not drop or grow what holds it); C's writes land there for you to
-    /// read.
-    pub fn data_grid_begin(
+    /// `first` and `last` are written during this call and are yours
+    /// afterwards.
+    ///
+    /// # Safety
+    ///
+    /// C keeps the pointers inside `opts` and reads and writes through them
+    /// in every grid call up to `data_grid_end`: `selected` on a click
+    /// (Shift and Ctrl ranges too), `cursor` and `anchor` as the keyboard
+    /// moves, `sort` when a sortable header is clicked. `selected` must
+    /// point at `row_count` bools (the header's select-all and the Shift /
+    /// Ctrl ranges read and write them all, starting in this call) and
+    /// `sort` at one `cui_table_sort`. Until then each must stay alive and
+    /// in place (do not drop, move, grow or swap what holds it) and must
+    /// not be held through a live `&mut` across a grid call; C's writes
+    /// land there for you to read between calls. Nulls are fine (`selected`,
+    /// `sort`, `cursor`, `anchor` may be null).
+    pub unsafe fn data_grid_begin(
         &self,
         id: impl AsRef<str>,
         columns: &[ffi::cui_grid_column],
@@ -593,6 +609,62 @@ impl<'a> Ui<'a> {
         };
         sync_c_string(value);
         ok
+    }
+
+    /// A gradient editor with draggable, addable and removable stops
+    /// (C's `cui_gradient_editor_ex`). Edits `stops` in place: the stops
+    /// stay sorted by position, and C updates `count` when one is added or
+    /// removed. C reads `*count` stops, so it must match the slice — one
+    /// per stop, or 0 or less for an empty editor (the capacity C may grow
+    /// the count to is the slice's length).
+    pub fn gradient_editor(
+        &self,
+        id: impl AsRef<str>,
+        stops: &mut [ffi::cui_gradient_stop],
+        count: &mut i32,
+        opts: &ffi::cui_gradient_opts,
+    ) -> ffi::cui_gradient_result {
+        // C reads `*count` stops before it ever looks at the capacity.
+        assert!(
+            *count < 1 || *count as usize <= stops.len(),
+            "gradient_editor: `count` must match `stops` (C reads that many stops)"
+        );
+        unsafe {
+            ffi::cui_gradient_editor_ex(self.ctx, self.cs(&id), stops.as_mut_ptr(), count, stops.len() as i32, opts)
+        }
+    }
+
+    /// A row of level meters, one per channel (C's `cui_level_meter_ex`,
+    /// at most 8 channels). Returns true when the clip light was clicked
+    /// to clear it. An empty slice is passed as NULL — C reads silence;
+    /// a short one is refused (a dangling non-null pointer).
+    pub fn level_meter(&self, id: impl AsRef<str>, levels: &[f32], channels: i32, opts: &ffi::cui_level_meter_opts) -> bool {
+        // C clamps the channel count into 1..=8 and indexes the slice by it
+        let levels_ptr = if levels.is_empty() {
+            core::ptr::null()
+        } else {
+            assert!(
+                channels.clamp(1, 8) as usize <= levels.len(),
+                "level_meter: `levels` must hold one entry per channel"
+            );
+            levels.as_ptr()
+        };
+        unsafe { ffi::cui_level_meter_ex(self.ctx, self.cs(&id), levels_ptr, channels, opts) }
+    }
+
+    /// A row of X, Y (Z, W) scrub fields for the first `components` floats
+    /// of `value` (C's `cui_prop_vec_ex`, 2 to 4 components). Writes the
+    /// scrubbed values back into `value`.
+    pub fn prop_vec(&self, label: impl AsRef<str>, value: &mut [f32], components: i32, opts: &ffi::cui_prop_opts) -> bool {
+        // C clamps the component count up to at least one and reads that
+        // many floats: an empty slice hands it a dangling pointer. C
+        // printf's `opts.format` with one double as it stands.
+        crate::assert_value_format_c(opts.format);
+        assert!(
+            !value.is_empty() && components.clamp(1, 4) as usize <= value.len(),
+            "prop_vec: `value` must hold one entry per component"
+        );
+        unsafe { ffi::cui_prop_vec_ex(self.ctx, self.cs(&label), value.as_mut_ptr(), components, opts) }
     }
 
     /// Feature flags panel (C's `cui_feature_flags`). `flags` are read and
@@ -769,6 +841,7 @@ impl<'a> Ui<'a> {
         axes: &[&str],
         o: &ffi::cui_radar_opts,
     ) -> i32 {
+        crate::assert_value_format_c(o.format);
         assert!(!series.is_empty() && !axes.is_empty());
         let ids = self.arena.cstr_array(axes);
         let flat: Vec<ffi::cui_series> = series.iter().map(|s| s.flatten(self.arena)).collect();
@@ -823,6 +896,7 @@ impl<'a> Ui<'a> {
 
     /// Sankey diagram (C's `cui_sankey`).
     pub fn sankey(&mut self, id: impl AsRef<str>, nodes: &[&str], links: &[ffi::cui_sankey_link], o: &ffi::cui_sankey_opts) -> i32 {
+        crate::assert_value_format_c(o.format);
         assert!(!nodes.is_empty() && !links.is_empty());
         let ids = self.arena.cstr_array(nodes);
         unsafe {
@@ -946,6 +1020,9 @@ impl<'a> Ui<'a> {
         count: &mut i32,
         o: &ffi::cui_curve_opts,
     ) -> ffi::cui_curve_result {
+        // C printf's both with one double as they stand
+        crate::assert_value_format_c(o.x_format);
+        crate::assert_value_format_c(o.y_format);
         assert!(!keys.is_empty() && *count >= 0 && (*count as usize) <= keys.len());
         unsafe {
             ffi::cui_curve_editor_ex(self.ctx, self.cs(&id), keys.as_mut_ptr(), count, keys.len() as i32, o)
@@ -955,7 +1032,13 @@ impl<'a> Ui<'a> {
     /// Uploads an RGBA8 image as a GPU texture (C's `cui_image_create`).
     /// The handle stays valid until [`Ui::image_destroy`](Self::image_destroy).
     pub fn image_create(&mut self, w: i32, h: i32, rgba: &[u8]) -> usize {
-        assert_eq!(rgba.len(), (w * h * 4) as usize, "rgba must be w*h*4 bytes");
+        // The byte count is multiplied in u64: `(w * h * 4) as i32` wrapped
+        // in release, and e.g. 32768 × 32768 with an empty slice passed the
+        // length check before C read the size off the dangling pointer.
+        assert!(
+            w >= 0 && h >= 0 && (w as u64) * (h as u64) * 4 == rgba.len() as u64,
+            "rgba must be w*h*4 bytes"
+        );
         unsafe { ffi::cui_image_create(self.ctx, w, h, rgba.as_ptr().cast()) }
     }
 
@@ -1147,7 +1230,9 @@ mod retained_pointer_tests {
             let (mut first, mut last) = (0, 0);
             let title = ui.cstr("Name");
             // the column array is a temporary: gone when begin returns
-            if ui.data_grid_begin("g", &[ffi::cui_grid_column { title, ..Default::default() }], 3, &mut first, &mut last, &Default::default()) {
+            // SAFETY: the opts' pointer fields are all null, and `first`/
+            // `last` are locals that outlive the grid.
+            if unsafe { ui.data_grid_begin("g", &[ffi::cui_grid_column { title, ..Default::default() }], 3, &mut first, &mut last, &Default::default()) } {
                 for row in first..last {
                     ui.data_grid_row(row);
                     ui.data_grid_cell_text("x");

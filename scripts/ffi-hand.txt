@@ -45,3 +45,6 @@ cui_reorder_begin
 cui_tree_table_begin_ex
 cui_set_strings
 cui_carousel_begin
+cui_gradient_editor_ex
+cui_level_meter_ex
+cui_prop_vec_ex

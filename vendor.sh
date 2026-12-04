@@ -17,7 +17,8 @@
 #
 # The files it writes into cui-sys/c/ are committed for the default,
 # network-less build; build.rs verifies them against the digests recorded in
-# UPSTREAM.toml. Requires curl and python3.
+# UPSTREAM.toml. Requires curl, python3 and sha256sum (or shasum, macOS's
+# fallback).
 set -e
 
 repo_path=yappologistic/CUI
@@ -28,6 +29,15 @@ upstream_dir=cui-sys/c
 
 toml_field() {
     sed -n "s/^$1 *= *\"\(.*\)\"/\1/p" cui-sys/UPSTREAM.toml | head -1
+}
+
+sha256_of() {
+    # GNU systems: sha256sum. macOS: shasum (a perl script, always present).
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | cut -d' ' -f1
+    else
+        shasum -a 256 "$1" | cut -d' ' -f1
+    fi
 }
 
 write_pin() {
@@ -72,8 +82,8 @@ fetch_into() {
         -o "$1/cui.h" "$base/$tag/cui.h"
     curl --fail --location --proto '=https' --silent --show-error \
         -o "$1/cui.c" "$base/$tag/cui.c"
-    got_h=$(sha256sum "$1/cui.h" | cut -d' ' -f1)
-    got_c=$(sha256sum "$1/cui.c" | cut -d' ' -f1)
+    got_h=$(sha256_of "$1/cui.h")
+    got_c=$(sha256_of "$1/cui.c")
     [ "$got_h" = "$want_h" ] || { echo "error: cui.h digest mismatch (expected $want_h, got $got_h)" >&2; exit 1; }
     [ "$got_c" = "$want_c" ] || { echo "error: cui.c digest mismatch (expected $want_c, got $got_c)" >&2; exit 1; }
 }
@@ -129,8 +139,8 @@ case "${1:-}" in
     }
     fetch_licenses "$tag" "$out/licenses"
     write_pin "$version" "$tag" \
-        "$(sha256sum "$out/cui.h" | cut -d' ' -f1)" \
-        "$(sha256sum "$out/cui.c" | cut -d' ' -f1)"
+        "$(sha256_of "$out/cui.h")" \
+        "$(sha256_of "$out/cui.c")"
     mkdir -p "$upstream_dir"
     cp "$out/cui.h" "$out/cui.c" "$upstream_dir/"
     copy_licenses "$out/licenses"
@@ -140,7 +150,12 @@ case "${1:-}" in
 --fetch)
     out=$(mktemp -d)
     trap 'rm -rf "$out"' EXIT
-    fetch_into "$upstream_dir"
+    # verify into the staging directory first: a digest mismatch leaves the
+    # previous (verified) cache in the tree, not unverified files build.rs
+    # would compile with a warning
+    fetch_into "$out"
+    mkdir -p "$upstream_dir"
+    cp "$out/cui.h" "$out/cui.c" "$upstream_dir/"
     run_probe
     echo "offline cache refreshed from the pinned release ($(toml_field version))"
     ;;

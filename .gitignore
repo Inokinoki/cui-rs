@@ -3,3 +3,4 @@ Cargo.lock
 todo.txt
 __pycache__/
 .zcode/
+/release

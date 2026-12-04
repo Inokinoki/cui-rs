@@ -97,7 +97,9 @@ jobs:
   # spelled out so build scripts and proc macros are not sanitized too, and
   # the C side uses clang so both halves share one sanitizer runtime. Leaks
   # are not reported: this job is after memory errors, not what CUI caches.
-  # Green on its first run, so it blocks from here on.
+  # Green on its first run, so it blocks from here on. The nightly is pinned:
+  # bump the date on purpose, so an upstream nightly regression does not turn
+  # this job red on its own.
   asan:
     runs-on: ubuntu-24.04
     env:
@@ -107,9 +109,25 @@ jobs:
       ASAN_OPTIONS: detect_leaks=0
     steps:
       - uses: actions/checkout@v4
-      - run: rustup toolchain install nightly --profile minimal
+      - run: rustup toolchain install nightly-2026-11-15 --profile minimal
+      - run: sudo apt-get update && sudo apt-get install -y libx11-dev xvfb libgl1-mesa-dri
+      - run: cargo +nightly-2026-11-15 test --target x86_64-unknown-linux-gnu
+      - run: cargo +nightly-2026-11-15 build --examples --target x86_64-unknown-linux-gnu
+      # the examples call nearly every generated binding (the gallery, all of
+      # them): a read CUI still makes past a slice, or a write through a
+      # pointer it kept past the call, fails here in seconds
+      - run: xvfb-run -a -s "-screen 0 1280x800x24" scripts/smoke.sh target/x86_64-unknown-linux-gnu/debug/examples
+
+  # `rust-version = "1.81"` is a declaration: cargo enforces it only when a
+  # dependency exceeds it, never for this workspace's own code. Compile with
+  # the declared MSRV so the floor is a fact (the gallery's `%` instead of
+  # `is_multiple_of` exists for this job).
+  msrv:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.81 --profile minimal
       - run: sudo apt-get update && sudo apt-get install -y libx11-dev
-      - run: cargo +nightly test --target x86_64-unknown-linux-gnu
-      - run: cargo +nightly build --examples --target x86_64-unknown-linux-gnu
+      - run: cargo +1.81 check --workspace --all-targets
 
 

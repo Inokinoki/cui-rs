@@ -1,3 +1,7 @@
+# Hand-bound CUI_API functions: gen_ffi.py leaves these out of gen.rs and
+# gen_safe.rs (a thin wrapper cannot vouch for their pointers). Every entry
+# must be referenced by its wrapper in cui/src (lib.rs, ext.rs or draw.rs);
+# the generator fails when one is not.
 cui_blame_ex
 cui_data_grid_edit
 cui_feature_flags_ex

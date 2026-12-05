@@ -3,12 +3,12 @@
 //! surface. Doc comments carry the C name, so the upstream docs translate.
 
 use crate::arena::Arena;
-use crate::opts::{cstr, fmt_cstr, Series, Sheet};
+use crate::opts::{cstr, cstr_array, fmt_cstr, Series, Sheet};
 use crate::opts2::*;
 use crate::types::*;
 use crate::{begin_c_string, sync_c_string, Ui};
 use cui_sys as ffi;
-use core::ffi::{c_char, c_void};
+use core::ffi::{c_char, c_int, c_void};
 
 impl<'a> crate::Ui<'a> {
     // ------------------------------------------- printf-style text (variadic)
@@ -493,6 +493,9 @@ impl<'a> crate::Ui<'a> {
 /// chosen path when the user confirms. On Linux this uses zenity or kdialog
 /// when installed. Callable from a frame closure: like C's `NULL` app, it
 /// targets the running app.
+// Native dialogs live in the window layer (cui_app.h), compiled out without
+// the `app` feature like the rest of it.
+#[cfg(feature = "app")]
 pub fn file_dialog(o: &FileDialog) -> Option<String> {
     let arena = Arena::new();
     let fo = o.flatten(&arena);
@@ -501,10 +504,25 @@ pub fn file_dialog(o: &FileDialog) -> Option<String> {
     if !ok {
         return None;
     }
-    let end = buf.iter().position(|&b| b == 0).unwrap_or(0);
+    // a buffer CUI filled to its last byte (no NUL) is the path as it stands
+    let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
     Some(String::from_utf8_lossy(&buf[..end]).into_owned())
 }
 
+
+/// What [`Ui::path_bar`](crate::Ui::path_bar) reports this frame
+/// (C's `cui_path_bar_result`). The C result's `submitted` points into
+/// CUI's frame storage; it is copied before `path_bar` returns, so this
+/// owns its text.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PathBarResult {
+    /// The clicked segment's index; -1 for none.
+    pub clicked: i32,
+    /// The submitted path after Enter, else `None`.
+    pub submitted: Option<String>,
+    /// The bar switched to its path field (Ctrl+L or a click on it).
+    pub editing: bool,
+}
 
 // ---- hand-bound second-wave functions (complex signatures) ----
 
@@ -639,6 +657,101 @@ impl<'a> Ui<'a> {
         };
         sync_c_string(value);
         ok
+    }
+
+    /// Inline data-grid cell edit box (C's `cui_data_grid_cell_edit`):
+    /// begins the cell and starts editing it, in a grid row begun with
+    /// [`Ui::data_grid_row`](crate::Ui::data_grid_row). Edits `value`.
+    /// False outside a grid row: C refuses the call and `value` stands.
+    pub fn data_grid_cell_edit(&mut self, value: &mut String) -> bool {
+        begin_c_string(value, 127);
+        let ok = unsafe {
+            ffi::cui_data_grid_cell_edit(self.ctx, value.as_mut_ptr() as *mut c_char, value.capacity())
+        };
+        sync_c_string(value);
+        ok
+    }
+
+    /// The code editor (C's `cui_code_editor`): syntax highlighting, a find
+    /// bar ([`Ui::code_editor_find`](crate::Ui::code_editor_find)), keyboard
+    /// editing. Edits `value` in place. The input limit is `value`'s buffer:
+    /// size it with `String::with_capacity` (an edit that does not fit comes
+    /// back in `refused`, as in C).
+    pub fn code_editor(
+        &mut self,
+        id: impl AsRef<str>,
+        value: &mut String,
+        o: &ffi::cui_code_editor_opts,
+    ) -> ffi::cui_code_editor_result {
+        begin_c_string(value, 63); // the text fields' default, grown on demand
+        let r = unsafe {
+            ffi::cui_code_editor_ex(self.ctx, self.arena.cstr(id.as_ref()), value.as_mut_ptr() as *mut c_char, value.capacity(), o)
+        };
+        sync_c_string(value);
+        r
+    }
+
+    /// Writes the dock layout of `id` into `out` (C's `cui_dock_save`), the
+    /// text [`Ui::dock_load`](crate::Ui::dock_load) reads back. Returns the
+    /// byte count CUI wrote (without the NUL); more than `out` could hold
+    /// means the text was cut off — grow it and save again.
+    pub fn dock_save(&mut self, id: impl AsRef<str>, out: &mut String) -> usize {
+        begin_c_string(out, 255);
+        let n = unsafe {
+            ffi::cui_dock_save(self.ctx, self.arena.cstr(id.as_ref()), out.as_mut_ptr() as *mut c_char, out.capacity())
+        };
+        sync_c_string(out);
+        n
+    }
+
+    /// A path bar (C's `cui_path_bar`): breadcrumb segments where middle
+    /// ones that do not fit collapse into a "..." menu. `segments` leads to
+    /// the current place, the last one being it; an empty slice shows an
+    /// empty bar. With `opts.menus`, a separator's chevron opens a menu you
+    /// fill through C's `cui_path_bar_menu_begin`.
+    pub fn path_bar(&mut self, id: impl AsRef<str>, segments: &[&str], o: &ffi::cui_path_bar_opts) -> PathBarResult {
+        let segs = cstr_array(self.arena, segments);
+        let r = unsafe {
+            ffi::cui_path_bar_ex(self.ctx, self.arena.cstr(id.as_ref()), segs, segments.len() as i32, o)
+        };
+        PathBarResult { clicked: r.clicked, submitted: str_of(r.submitted), editing: r.editing }
+    }
+
+    /// An inspector enum row (C's `cui_prop_enum`): a labeled select writing
+    /// the chosen index. `items` are the choices.
+    pub fn prop_enum(&mut self, label: impl AsRef<str>, items: &[&str], index: &mut i32, o: &ffi::cui_prop_opts) -> bool {
+        crate::assert_value_format_c(o.format);
+        let ids = cstr_array(self.arena, items);
+        unsafe { ffi::cui_prop_enum_ex(self.ctx, self.cs(&label), ids, items.len() as i32, index, o) }
+    }
+
+    /// An inspector text row (C's `cui_prop_text`): a labeled text field
+    /// editing `value`.
+    pub fn prop_text(&mut self, label: impl AsRef<str>, value: &mut String, o: &ffi::cui_prop_opts) -> bool {
+        crate::assert_value_format_c(o.format);
+        begin_c_string(value, 63);
+        let changed = unsafe {
+            ffi::cui_prop_text_ex(self.ctx, self.cs(&label), value.as_mut_ptr() as *mut c_char, value.capacity(), o)
+        };
+        sync_c_string(value);
+        changed
+    }
+
+    /// The display label of a shortcut combination, e.g. `"Ctrl K"` —
+    /// `Cmd`/`Opt` on macOS (C's `cui_shortcut_label`). `Key::None` gives
+    /// the empty label.
+    pub fn shortcut_label(&self, mods: Mods, key: Key) -> String {
+        let combo = ffi::cui_key_combo { mods: mods.0, key: key.to_ffi() as c_int };
+        str_of(unsafe { ffi::cui_shortcut_label(self.ctx, combo) }).unwrap_or_default()
+    }
+
+    /// Simulates dropping files on the window (C's `cui_input_file_drop`):
+    /// [`Ui::dropped_file`](crate::Ui::dropped_file) reads the paths back
+    /// this frame, as if the OS had delivered them at `x`, `y`. CUI copies
+    /// the paths during the call (up to 64 of them, as in C).
+    pub fn input_file_drop(&mut self, paths: &[&str], x: f32, y: f32) {
+        let ps = cstr_array(self.arena, paths);
+        unsafe { ffi::cui_input_file_drop(self.ctx, ps, paths.len() as i32, x, y) }
     }
 
     /// A gradient editor with draggable, addable and removable stops
@@ -1188,8 +1301,9 @@ pub fn date_today() -> Date {
 }
 
 /// Re-derives a String from a buffer CUI edited (NUL-terminated, UTF-8
-/// re-validated). Used by the generated layer after a call that writes
-/// into a caller-owned buffer.
+/// re-validated), tolerating a zero-capacity buffer (nothing for CUI to
+/// have written into) — `otp_input`'s case, where a non-positive length
+/// leaves the buffer untouched.
 pub(crate) fn sync_buffer(value: &mut String) {
     if value.capacity() == 0 {
         return; // the caller never sized a buffer for CUI to write into
@@ -1316,6 +1430,88 @@ mod retained_pointer_tests {
             // the built-in roles are still there afterwards
             ui.font_set_role(crate::font::BODY, crate::font::BODY);
             ui.font_add_fallback(crate::font::BODY, crate::font::ICONS);
+        });
+    }
+}
+
+/// The ffi-hand functions that had been listed as hand-bound without a
+/// wrapper (so the safe layer could not reach them): each one linked and
+/// behaving as its C counterpart does headless.
+#[cfg(test)]
+mod hand_bound_wrappers {
+    use crate::test_support::frame;
+    use crate::types::{Key, Mods};
+
+    #[test]
+    fn path_bar_reports_its_segments_and_no_click() {
+        frame(|ui| {
+            let r = ui.path_bar("pb", &["repo", "cui", "src"], &Default::default());
+            assert_eq!(r.clicked, -1);
+            assert_eq!(r.submitted, None);
+            // an empty bar goes to C as NULL and count 0, which it handles
+            let r = ui.path_bar("pb-empty", &[], &Default::default());
+            assert_eq!(r.clicked, -1);
+        });
+    }
+
+    #[test]
+    fn input_file_drop_feeds_dropped_file() {
+        frame(|ui| {
+            ui.input_file_drop(&["/tmp/a.txt", "/tmp/b.txt"], 12., 34.);
+            assert_eq!(ui.dropped_file(0).as_deref(), Some("/tmp/a.txt"));
+            assert_eq!(ui.dropped_file(1).as_deref(), Some("/tmp/b.txt"));
+            assert_eq!(ui.dropped_file(2), None);
+        });
+    }
+
+    #[test]
+    fn shortcut_label_names_the_key() {
+        frame(|ui| {
+            let label = ui.shortcut_label(Mods::CTRL, Key::K);
+            assert!(!label.is_empty(), "Ctrl K has a label");
+            assert!(label.contains('K'), "{label:?}");
+            // no key: the empty label
+            assert_eq!(ui.shortcut_label(Mods::CTRL, Key::None), "");
+        });
+    }
+
+    #[test]
+    fn dock_save_of_a_fresh_dock_is_empty_and_valid() {
+        frame(|ui| {
+            let mut out = String::new();
+            let n = ui.dock_save("no-dock-yet", &mut out);
+            assert_eq!((n, out.as_str()), (0, ""));
+        });
+    }
+
+    #[test]
+    fn the_code_editor_keeps_the_text() {
+        frame(|ui| {
+            let mut code = String::from("fn main() {}\n");
+            let r = ui.code_editor("editor", &mut code, &Default::default());
+            assert!(r.line_count >= 1);
+            assert!(code.starts_with("fn main()"), "buffer rewritten: {code:?}");
+        });
+    }
+
+    #[test]
+    fn prop_rows_take_slices_and_strings() {
+        frame(|ui| {
+            let mut idx = 1;
+            assert!(!ui.prop_enum("enum", &["A", "B", "C"], &mut idx, &Default::default()));
+            assert_eq!(idx, 1);
+            let mut v = String::from("hello");
+            assert!(!ui.prop_text("text", &mut v, &Default::default()));
+            assert_eq!(v, "hello");
+        });
+    }
+
+    #[test]
+    fn a_cell_edit_outside_a_grid_is_refused() {
+        frame(|ui| {
+            let mut v = String::from("keep");
+            assert!(!ui.data_grid_cell_edit(&mut v));
+            assert_eq!(v, "keep");
         });
     }
 }

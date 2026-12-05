@@ -462,7 +462,20 @@ def main():
     hand_bound = set()
     hand_file = ROOT / "scripts/ffi-hand.txt"
     if hand_file.exists():
-        hand_bound = {l.strip() for l in hand_file.read_text().splitlines() if l.strip()}
+        hand_bound = {l.strip() for l in hand_file.read_text().splitlines()
+                      if l.strip() and not l.startswith("#")}
+        # An entry here is excluded from generation, so the function is bound
+        # only if its hand-written wrapper exists: fail when one has gone
+        # missing (eight silently had — code_editor, dock_save, path_bar,
+        # prop_enum, prop_text, shortcut_label, input_file_drop and
+        # data_grid_cell_edit were unreachable from the safe layer).
+        safe_src = "\n".join((ROOT / "cui/src" / f).read_text()
+                             for f in ("lib.rs", "ext.rs", "draw.rs"))
+        missing = sorted(fn for fn in hand_bound
+                         if not re.search(rf"\b{re.escape(fn)}\b", safe_src))
+        if missing:
+            sys.exit("scripts/ffi-hand.txt lists functions with no hand-written "
+                     f"wrapper in cui/src: {', '.join(missing)}")
     new_fns = [f for f in todo if f"pub fn {f}(" not in sys_src]
 
     # ---- transitively collect needed typedefs ----

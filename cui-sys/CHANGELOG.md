@@ -11,6 +11,15 @@ the README's versioning exception (a signature that could not have had a
 working caller) these can ship in a patch release; every changed signature
 is listed.
 
+Fixed — extern declarations:
+
+- **The `cui_app_*` declarations are `#[cfg(feature = "app")]` now.** They
+  name symbols the C side compiles out under `CUI_NO_APP`, so a
+  `--no-default-features` build of a downstream program failed at link time
+  with missing symbols (the generated `tests/link.rs` gated them; the
+  hand-written declarations did not). `cui_app_desc` stays: it is plain
+  data, and the layout tests check it either way.
+
 Fixed — struct fields:
 
 - **Arrays of `const char *` were `[*mut c_char; N]`**: `cui_strings`'
@@ -91,6 +100,14 @@ Added — the checks that would have caught all of the above:
 
 Changed:
 
+- `build.rs` matches macOS targets exactly (`*-apple-darwin`) and fails with
+  a named error on the other Apple targets (iOS, tvOS, watchOS, visionOS,
+  Catalyst), which it used to arm with Objective-C flags and Cocoa
+  frameworks those targets do not have.
+- The packaged crate no longer ships `probe/` — the C sources of the ABI
+  checks are repo-side inputs (`vendor.sh`, `scripts/sigcheck.sh`), and
+  nothing inside the package reads them. `layout/` stays: the packaged
+  layout tests check their tables against it.
 - Both crates declare `rust-version = "1.81"` (workspace-wide): the
   documented behavior that a panic in a `Ui::canvas` paint callback aborts
   the process — an unwind across a C callback — is only defined from 1.81.

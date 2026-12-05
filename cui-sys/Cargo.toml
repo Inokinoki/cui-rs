@@ -9,6 +9,10 @@ license.workspace = true
 repository.workspace = true
 links = "cui"
 build = "build.rs"
+# The probe C sources are repo-side ABI-check inputs (vendor.sh, sigcheck.sh
+# run them); nothing inside the package reads them. `layout/` stays: the
+# packaged layout tests check their tables against it.
+exclude = ["probe"]
 
 [features]
 default = ["app", "default-fonts", "stb-image"]

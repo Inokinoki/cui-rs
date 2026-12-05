@@ -153,7 +153,7 @@ fn main() {
     match target.as_str() {
         // macOS: the window backend is Objective-C; the amalgamation must be
         // compiled as ObjC (upstream CI uses `-x objective-c -fobjc-arc`).
-        t if t.contains("apple") => {
+        t if t.ends_with("-apple-darwin") => {
             b.flag("-x");
             b.flag("objective-c");
             b.flag("-fobjc-arc");
@@ -170,6 +170,13 @@ fn main() {
                 }
             }
         }
+        // Other Apple targets (iOS, tvOS, watchOS, visionOS, Catalyst): CUI
+        // has no backend there. Fail here, naming the problem, instead of
+        // linking frameworks those targets do not have.
+        t if t.contains("apple") => panic!(
+            "CUI does not support the target `{t}`: its window backends are Win32, Cocoa and X11\n\
+             (see the platform notes in the cui-rs README)"
+        ),
         t if t.contains("windows") => {
             for lib in ["user32", "gdi32", "opengl32", "shell32", "imm32", "dwmapi", "comdlg32", "ole32", "advapi32"] {
                 println!("cargo:rustc-link-lib=dylib={lib}");

@@ -4,6 +4,11 @@ on:
   push:
     branches: [master]
   pull_request:
+  # manual runs (`gh workflow run ci.yml --ref <branch>`): the pull_request
+  # event has gone missing before (check suites stuck queued, no run ever
+  # created), and a dispatch is the way to make Actions run the workflow
+  # without re-pushing
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always

@@ -8,6 +8,20 @@ corrected `cui-sys` signatures (see its changelog).
 
 Fixed:
 
+- **`App` and the `cui_app_*` declarations are gated on the `app` feature.**
+  With `--no-default-features` the safe layer still referenced the
+  `cui_app_*` symbols the C side compiles out (`CUI_NO_APP`): the lib
+  compiled, and a program using it failed at link time with missing symbols
+  — which is exactly what CI could not see, since it only ran
+  `cargo build --lib`. `App`, `AppDesc` and `Ui::file_dialog` exist only
+  with the feature now, and CI links the no-default-features test binaries
+  (they drive `cui_ctx` and the widgets, so the bring-your-own-window path
+  is exercised for real).
+- **Editable text buffers refuse interior NUL bytes.** A `String` like
+  `"a\0b"` came back from `ui.input` as `"a"`: C reads the buffer with
+  `strlen`, so everything after the first NUL was silently dropped.
+  `begin_c_string` panics now, as `Arena::cstr` always did on the strings
+  handed out as arguments.
 - **Value formats are checked.** `Slider::format`, `Chart::format`,
   `DotChart::format` / `x_format` and `EventTrack::format` went to C's
   `vsnprintf` as they stood: `Some("%s")` made printf read a pointer that
@@ -174,6 +188,15 @@ Fixed:
 
 Added:
 
+- **The eight functions `ffi-hand.txt` promised are hand-bound now**:
+  `Ui::code_editor`, `Ui::data_grid_cell_edit`, `Ui::dock_save`,
+  `Ui::path_bar` (returning an owned `PathBarResult`), `Ui::prop_enum`,
+  `Ui::prop_text`, `Ui::shortcut_label` and `Ui::input_file_drop`. They had
+  been excluded from generation and then never written, so the code editor,
+  the path bar, the inspector's enum/text rows, the dock layout and the
+  file-drop simulation were reachable only through raw `cui-sys`.
+  `scripts/gen_ffi.py` now fails when a hand-listed function has no wrapper
+  in `cui/src`, so the list cannot drift again.
 - **Font APIs**: `Ui::font_load_memory`, `font_load_file`, `font_set_role`
   and `font_add_fallback`. The safe layer had no way to load a font, so
   CJK and emoji fallbacks needed raw `cui-sys` calls. `font_load_memory`
@@ -204,7 +227,9 @@ nightly regression does not fail it on its own; the crates declare
 function aborts the process (it unwinds across a C callback); the license
 text of the Lucide icons ships in the package (`licenses/`);
 `scripts/check_png.py` now requires IHDR first, IEND last and a
-pixel-data length that matches the dimensions.
+pixel-data length that matches the dimensions; the crate docs list every
+widget whose raw `opts` strings C reads at draw time (`sankey`, `waffle`
+and `ruler_slider` were missing from that list).
 
 ## 0.1.3+cui1.4.0
 

@@ -116,7 +116,7 @@ Rust binding.** The exception is `cui_log_appendv`: it takes a C `va_list`,
 which has no portable Rust spelling (use `cui_log_append` or
 `cui_log_append_text`). Across two layers:
 
-- **Hand-written safe layer** (~220 methods on `Ui` plus free functions):
+- **Hand-written safe layer** (~230 methods on `Ui` plus free functions):
   the components covered by the 12 ported examples — app lifecycle, layout,
   text, buttons, selection, input, navigation, overlays, display, charts,
   canvas painting, conversation, table, identity, input queries, theme, and
@@ -126,7 +126,7 @@ which has no portable Rust spelling (use `cui_log_append` or
   discipline C's `char buf[96]` gives; container scopes are closures with
   panic-safe begin/end guards.
 - **Generated layer** (`cui-sys/src/gen.rs` + `cui/src/gen_safe.rs`, 319
-  extern functions + 235 structs, 227 thin methods): the full second-wave
+  extern functions + 235 structs, 228 thin methods): the full second-wave
   gallery surface — kanban, dock, terminal, data grid (with editing),
   carousel, card stacks, code blocks, JSON viewer, blame, coverage, API
   explorer, feature flags, test explorer, stack traces, trace viewer,
@@ -164,7 +164,8 @@ opts structs included (a `%s` panics; `tour`'s `count_format` instead
 takes two ints and is checked as such). A function whose pointers a thin
 wrapper cannot vouch for — a bare `const void *`, a text buffer with an
 `int` capacity — is not wrapped: `scripts/gen_ffi.py` leaves it for a
-hand-written method. The renderer SPI (bring your own window) is declared
+hand-written method, and fails when a hand-listed function's wrapper goes
+missing. The renderer SPI (bring your own window) is declared
 in the FFI. Adding a component is mechanical — extend
 `scripts/ffi-manifest.txt`, re-run `scripts/gen_ffi.py` — see the git
 history for the pattern.
@@ -184,8 +185,9 @@ plus SDL2/GLFW builds upstream. This crate compiles and links:
   `Cocoa → PrintCore → CUPS` include chain pulls in.
 
 Features map to the C macros: `default-fonts` (Inter/Geist/Lucide embedded),
-`stb-image` (PNG/JPEG loading), `app` (window layer; off = bring your own
-window), `text-shaping` (Arabic shaping + bidi).
+`stb-image` (PNG/JPEG loading), `app` (window layer; off = compiled out —
+`App` is not built, and you drive `cui_ctx` through `cui-sys`), `text-shaping`
+(Arabic shaping + bidi).
 
 ## Examples
 
@@ -199,7 +201,7 @@ fails the build, and screenshots are uploaded as artifacts).
 The gallery ([`cui/examples/gallery/`](cui/examples/gallery)) covers every
 component in the library: the nine base pages plus the eighteen extended
 pages (kanban, data grid, terminal, charts, motion, AI, audio, developer
-tools, instruments, …), ~2,900 lines of Rust across three modules. It also
+tools, instruments, …), ~4,500 lines of Rust across three modules. It also
 doubles as a screenshot tool: `CUI_GALLERY_SHOT=path:page` renders that page
 and writes a PNG, which the smoke test uses to eyeball every page.
 

@@ -11,6 +11,7 @@ env:
 jobs:
   linux:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Install X11 and the software GL stack
@@ -27,6 +28,11 @@ jobs:
           cargo build -p cui-sys --no-default-features
           cargo build -p cui-sys --no-default-features --features default-fonts
           cargo build -p cui-sys --no-default-features --features stb-image,text-shaping
+      # the bring-your-own-window path links: these tests drive cui_ctx and
+      # the widgets, so a symbol the C layer compiled out fails here instead
+      # of in a user's binary (as the ungated cui_app_* declarations once did)
+      - run: cargo test -p cui-rs --no-default-features --tests
+      - run: cargo test -p cui-rs --no-default-features --doc
       - name: clippy
         run: cargo clippy --all-targets -- -D warnings
       - name: Doc links
@@ -73,6 +79,7 @@ jobs:
   # cui-sys/build.rs defines _DARWIN_C_SOURCE for exactly that reason.
   macos:
     runs-on: macos-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Every extern declaration matches its C prototype
@@ -94,12 +101,16 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: Doc links
         run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p cui-rs -p cui-sys
-      # ... and without it: the bring-your-own-window path.
+      # ... and without it: the bring-your-own-window path. The cui tests
+      # link it for real: they drive cui_ctx and the widgets, so a symbol the
+      # C layer compiled out (the gated cui_app_*) fails here, not for a user.
       - run: cargo build --lib -p cui-rs -p cui-sys --no-default-features
-      - run: cargo test -p cui-sys --no-default-features
+      - run: cargo test -p cui-rs -p cui-sys --no-default-features --tests
+      - run: cargo test -p cui-rs --no-default-features --doc
 
   windows:
     runs-on: windows-2022
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - run: cargo test
@@ -127,6 +138,7 @@ jobs:
   # this job red on its own.
   asan:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     env:
       RUSTFLAGS: -Zsanitizer=address
       CFLAGS_x86_64-unknown-linux-gnu: -fsanitize=address -g
@@ -149,6 +161,7 @@ jobs:
   # `is_multiple_of` exists for this job).
   msrv:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.81 --profile minimal

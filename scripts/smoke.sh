@@ -1,9 +1,8 @@
 #!/bin/sh
 # Smoke test: run each example for a few seconds under the display in $DISPLAY
 # (wrap the call in xvfb-run on a headless machine) and fail if any of them
-# crashes, exits early or stops drawing. When xwd is installed, a screenshot
-# of every example lands in $SMOKE_OUT (default /tmp/cui-smoke) for eyeballing
-# and CI artifacts.
+# crashes or exits early. When xwd is installed, a screenshot of every example
+# lands in $SMOKE_OUT (default /tmp/cui-smoke) for eyeballing and CI artifacts.
 #
 #     xvfb-run -a scripts/smoke.sh target/release
 #
@@ -48,6 +47,13 @@ for name in $examples; do
         status=1
     fi
     kill "$pid" 2>/dev/null
+    # a few seconds to exit on its own, then force: an example ignoring
+    # SIGTERM must not hang the run
+    for _ in 1 2 3; do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 1
+    done
+    kill -9 "$pid" 2>/dev/null
     wait "$pid" 2>/dev/null
 done
 rm -f "$dir/../todo.txt"

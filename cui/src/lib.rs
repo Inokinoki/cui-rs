@@ -17,7 +17,8 @@
 //! through references and return what happened this frame:
 //!
 //! ```no_run
-//! use cui::{App, AppDesc, Button, ButtonVariant, Column, Row, Size};
+//! # #[cfg(feature = "app")] { // the window layer; without the `app` feature only cui-sys's ctx API exists
+//! # use cui::{App, AppDesc, Button, ButtonVariant, Column, Row, Size};
 //!
 //! let mut app = App::new(&AppDesc { title: Some("Hello"), width: 420, height: 300, ..Default::default() })
 //!     .expect("could not create window");
@@ -37,6 +38,7 @@
 //!         });
 //!     });
 //! }
+//! # }
 //! ```
 //!
 //! Strings passed to widgets may be temporaries: they are copied into a
@@ -54,7 +56,8 @@
 //!   `row_labels` and `col_labels`, and the `format` (with
 //!   `calendar_heatmap`'s `unit`) of the small charts — `heatmap`,
 //!   `calendar_heatmap`, `treemap`, `radar`, `funnel`, `split_bar`,
-//!   `activity_rings`, `scatter_chart`.
+//!   `activity_rings`, `scatter_chart`, `sankey`, `waffle`,
+//!   `ruler_slider`.
 //!
 //! The same rule covers every raw pointer field of a raw `ffi::*_opts`
 //! struct: it must be null (the zeroed struct's "option off") or point at
@@ -111,8 +114,11 @@ pub use opts2::*;
 pub use types::*;
 
 use cui_sys as ffi;
-use core::ffi::{c_char, c_void};
+use core::ffi::c_char;
 use core::marker::PhantomData;
+#[cfg(feature = "app")] // the window layer's; the ctx API takes no c_void
+use core::ffi::c_void;
+#[cfg(feature = "app")] // App::new's null pointers
 use core::ptr;
 
 /// Prepares `value`'s buffer for an in-place edit by CUI.
@@ -122,6 +128,12 @@ use core::ptr;
 /// least `reserve` bytes when it is smaller, and filled with NULs, so the
 /// read-back never has to look at uninitialized bytes.
 pub(crate) fn begin_c_string(value: &mut String, reserve: usize) {
+    // C reads the buffer with strlen: a NUL in the middle would make it stop
+    // there and write back only the prefix — silently dropping the rest.
+    assert!(
+        !value.contains('\0'),
+        "CUI strings must not contain NUL bytes: everything after the first one would be silently dropped: {value:?}"
+    );
     if value.capacity() < reserve {
         // capacity >= len always, so len < reserve here: the growth asked
         // for is positive
@@ -190,6 +202,10 @@ pub const CUI_VERSION: &str = cui_sys::CUI_VERSION_STRING;
 
 // ----------------------------------------------------------------- App layer
 
+// The window layer: like the `cui_app_*` symbols underneath it, compiled out
+// without the `app` feature (an ungated `App` made `--no-default-features`
+// builds fail at link time).
+#[cfg(feature = "app")]
 /// Window and event loop description (C's `cui_app_desc`). Unset fields use
 /// CUI's defaults (title "CUI", 1080×720, min 360×280, OpenGL when available).
 #[derive(Clone, Debug, Default)]
@@ -224,6 +240,7 @@ pub struct AppDesc<'a> {
     pub app_id: Option<&'a str>,
 }
 
+#[cfg(feature = "app")]
 fn cstring(s: &str) -> Vec<u8> {
     assert!(!s.contains('\0'), "CUI strings must not contain NUL bytes: {s:?}");
     let mut v = Vec::with_capacity(s.len() + 1);
@@ -389,11 +406,13 @@ fn digits_at_most(b: &[u8], mut i: usize) -> Result<usize, &'static str> {
 /// fn moves_between_threads<T: Send>(_: T) {}
 /// fn f(app: App) { moves_between_threads(app) }
 /// ```
+#[cfg(feature = "app")]
 pub struct App {
     ptr: *mut ffi::cui_app,
     arena: Arena,
 }
 
+#[cfg(feature = "app")]
 impl Drop for App {
     /// Destroys the window, the GL context and the CUI context, so an early
     /// return or a panic in a manual `new`/`frame` loop does not leak them.
@@ -406,6 +425,7 @@ impl Drop for App {
 // No `Send` for App: the raw pointer already keeps it on its thread, and a
 // window cannot be destroyed from the thread that did not create it.
 
+#[cfg(feature = "app")]
 impl App {
     /// Creates the window. Returns `None` when CUI could not (no display, no
     /// GL/software fallback, ...), like a `NULL` from `cui_app_create`.
@@ -1473,6 +1493,16 @@ mod c_string_tests {
         sync_c_string(&mut big);
         assert_eq!(big, "hello");
     }
+
+    #[test]
+    fn an_interior_nul_is_refused() {
+        // C would read the buffer with strlen and hand back only "a"
+        let mut value = String::from("a\0b");
+        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            begin_c_string(&mut value, 64);
+        }))
+        .is_err());
+    }
 }
 
 /// Inputs a safe caller could hand the layer and CUI then read past: each
@@ -1692,6 +1722,15 @@ mod soundness_regressions {
             let _ = ui.input("c", &mut d);
             assert!(d.capacity() >= 63);
         });
+    }
+
+    #[test]
+    fn an_input_with_an_interior_nul_panics_before_cui() {
+        // C reads the buffer with strlen: "a\0b" used to come back as "a"
+        assert!(panics_before_cui(|ui| {
+            let mut s = String::from("a\0b");
+            let _ = ui.input("nul", &mut s);
+        }));
     }
 
     #[test]

@@ -973,20 +973,39 @@ pub struct cui_app_desc {
 }
 
 extern "C" {
+    // The window layer (cui_app.h), declared only with the `app` feature —
+    // exactly the code `CUI_NO_APP` compiles out on the C side. An
+    // unconditional declaration made `--no-default-features` builds fail at
+    // link time instead of compile time. `cui_app_desc` above stays: it is
+    // plain data, and the layout tests check it either way.
+    #[cfg(feature = "app")]
     pub fn cui_app_create(desc: *const cui_app_desc) -> *mut cui_app;
+    #[cfg(feature = "app")]
     pub fn cui_app_destroy(app: *mut cui_app);
+    #[cfg(feature = "app")]
     pub fn cui_app_frame(app: *mut cui_app) -> bool;
+    #[cfg(feature = "app")]
     pub fn cui_app_ui(app: *mut cui_app) -> *mut cui_ctx;
+    #[cfg(feature = "app")]
     pub fn cui_app_run(desc: *const cui_app_desc, frame: Option<extern "C" fn(ui: *mut cui_ctx, user: *mut c_void)>, user: *mut c_void) -> c_int;
+    #[cfg(feature = "app")]
     pub fn cui_app_quit(app: *mut cui_app);
+    #[cfg(feature = "app")]
     pub fn cui_app_set_title(app: *mut cui_app, title: *const c_char);
+    #[cfg(feature = "app")]
     pub fn cui_app_set_size(app: *mut cui_app, width: c_int, height: c_int);
+    #[cfg(feature = "app")]
     pub fn cui_app_size(app: *mut cui_app) -> cui_vec2;
+    #[cfg(feature = "app")]
     pub fn cui_app_is_software(app: *mut cui_app) -> bool;
+    #[cfg(feature = "app")]
     pub fn cui_app_native_window(app: *mut cui_app) -> *mut c_void;
+    #[cfg(feature = "app")]
     pub fn cui_app_backend(app: *mut cui_app) -> *const c_char;
     pub fn cui_command_palette(ui: *mut cui_ctx, open: *mut bool, commands: *const cui_command, count: c_int) -> c_int;
+    #[cfg(feature = "app")]
     pub fn cui_app_open_url(url: *const c_char) -> bool;
+    #[cfg(feature = "app")]
     pub fn cui_app_screenshot(app: *mut cui_app, rgba: *mut c_void, width: c_int, height: c_int) -> bool;
 }
 
@@ -1482,6 +1501,7 @@ extern "C" {
     pub fn cui_push_clip(ui: *mut cui_ctx, r: cui_rect);
     pub fn cui_pop_clip(ui: *mut cui_ctx);
     pub fn cui_theme_get(ui: *mut cui_ctx) -> *mut cui_theme;
+    #[cfg(feature = "app")]
     pub fn cui_app_file_dialog(app: *mut cui_app, opts: *const cui_file_dialog_opts, out: *mut c_char, cap: usize) -> bool;
 
     /// Reads one log row; `text` receives a pointer into the buffer

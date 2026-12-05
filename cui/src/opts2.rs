@@ -974,6 +974,8 @@ pub struct FileDialog<'a> {
 }
 
 impl FileDialog<'_> {
+    // Its only caller is the window layer's file dialog, gated on `app`.
+    #[cfg_attr(not(feature = "app"), allow(dead_code))]
     pub(crate) fn flatten(&self, a: &Arena) -> ffi::cui_file_dialog_opts {
         ffi::cui_file_dialog_opts {
             kind: match self.kind {

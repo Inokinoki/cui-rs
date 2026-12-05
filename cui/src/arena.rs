@@ -26,6 +26,7 @@ const CHUNK: usize = 64 * 1024;
 /// A merged chunk survives across frames up to this size. A frame that
 /// needed more was a one-off spike: the next frame starts from a regular
 /// CHUNK instead of pinning the spike's memory for the app's lifetime.
+#[cfg_attr(not(feature = "app"), allow(dead_code))] // only App::frame resets
 const RETAIN: usize = 16 * 1024 * 1024;
 /// Alignment of every chunk's base address.
 const CHUNK_ALIGN: usize = 16;
@@ -75,6 +76,9 @@ pub struct Arena {
 }
 
 impl Arena {
+    // Without the `app` feature only the headless tests reach the arena
+    // (an `App` is what hands it out today).
+    #[cfg_attr(not(feature = "app"), allow(dead_code))]
     pub(crate) fn new() -> Arena {
         Arena { chunks: UnsafeCell::new(vec![Chunk::new(CHUNK)]) }
     }
@@ -85,6 +89,7 @@ impl Arena {
     /// single chunk as large as all of them, so the next frame of the same
     /// size allocates nothing (keeping only the largest would free and
     /// reallocate the overflow every frame).
+    #[cfg_attr(not(feature = "app"), allow(dead_code))] // only App::frame resets
     pub(crate) fn reset(&mut self) {
         let chunks = self.chunks.get_mut();
         if chunks.len() > 1 {

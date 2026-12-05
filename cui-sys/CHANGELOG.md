@@ -19,6 +19,13 @@ Fixed — extern declarations:
   with missing symbols (the generated `tests/link.rs` gated them; the
   hand-written declarations did not). `cui_app_desc` stays: it is plain
   data, and the layout tests check it either way.
+- **The structs implement `Default` by hand where the declared MSRV
+  cannot.** `Default for *const T` and for `[T; N]` past 32 both postdate
+  Rust 1.81, so every 1.81 build failed with 371 trait-bound errors in the
+  generated structs (the msrv job's first real run caught them: the
+  pull_request event had been going missing, so the job had never run).
+  Pointer- and array-holding structs implement `Default` by hand now —
+  `mem::zeroed()`, the same value the derive produces on newer compilers.
 
 Fixed — struct fields:
 

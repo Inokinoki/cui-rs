@@ -8,7 +8,7 @@ use super::*;
 
 // cui_alert_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_alert_opts {
     pub _pad: i32,
     pub description: *const c_char,
@@ -16,20 +16,32 @@ pub struct cui_alert_opts {
     pub icon: *const c_char,
     pub dismissible: bool,
 }
+impl Default for cui_alert_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_allocator
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_allocator {
     pub alloc: Option<unsafe extern "C" fn(usize, *mut c_void) -> *mut c_void>,
     pub realloc: Option<unsafe extern "C" fn(*mut c_void, usize, *mut c_void) -> *mut c_void>,
     pub free: Option<unsafe extern "C" fn(*mut c_void, *mut c_void)>,
     pub user: *mut c_void,
 }
+impl Default for cui_allocator {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_api_endpoint
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_api_endpoint {
     pub method: *const c_char,
     pub path: *const c_char,
@@ -39,15 +51,27 @@ pub struct cui_api_endpoint {
     pub params: *const cui_api_param,
     pub param_count: i32,
 }
+impl Default for cui_api_endpoint {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_api_explorer_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_api_explorer_opts {
     pub _pad: i32,
     pub width: cui_size,
     pub height: f32,
     pub selected: *mut i32,
+}
+impl Default for cui_api_explorer_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_api_explorer_result
@@ -60,7 +84,7 @@ pub struct cui_api_explorer_result {
 
 // Endpoints grouped by tag, each with its method, its path (parameters
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_api_param {
     pub name: *const c_char,
     pub in_: *const c_char,
@@ -68,10 +92,16 @@ pub struct cui_api_param {
     pub required: bool,
     pub description: *const c_char,
 }
+impl Default for cui_api_param {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Announcement banner across the top of a view. Collapses smoothly when
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_banner_opts {
     pub _pad: i32,
     pub tone: c_int,
@@ -79,10 +109,16 @@ pub struct cui_banner_opts {
     pub action: *const c_char,
     pub dismissible: bool,
 }
+impl Default for cui_banner_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Bar list: ranked horizontal bars. Rows are keyed by label, so when the
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_bar_list_opts {
     pub _pad: i32,
     pub width: cui_size,
@@ -91,20 +127,32 @@ pub struct cui_bar_list_opts {
     pub keep_order: bool,
     pub color: cui_color,
 }
+impl Default for cui_bar_list_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Source with who last changed each line: lines from one commit share one
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_blame_commit {
     pub hash: *const c_char,
     pub author: *const c_char,
     pub summary: *const c_char,
     pub time: i64,
 }
+impl Default for cui_blame_commit {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_blame_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_blame_opts {
     pub _pad: i32,
     pub width: cui_size,
@@ -112,6 +160,12 @@ pub struct cui_blame_opts {
     pub lang: *const c_char,
     pub now: i64,
     pub first_line: i32,
+}
+impl Default for cui_blame_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_blame_result
@@ -124,7 +178,7 @@ pub struct cui_blame_result {
 
 // Week calendar: seven day columns on an hour grid. Drag an event to move
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_cal_event {
     pub title: *const c_char,
     pub detail: *const c_char,
@@ -133,16 +187,28 @@ pub struct cui_cal_event {
     pub end: f32,
     pub tone: c_int,
 }
+impl Default for cui_cal_event {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Calendar heatmap: one cell per day from start, weeks as columns, in five
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_calendar_heatmap_opts {
     pub _pad: i32,
     pub cell: f32,
     pub color: cui_color,
     pub format: *const c_char,
     pub unit: *const c_char,
+}
+impl Default for cui_calendar_heatmap_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // Candlestick chart: open, high, low and close per period with volume under
@@ -158,7 +224,7 @@ pub struct cui_candle {
 
 // cui_candlestick_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_candlestick_opts {
     pub _pad: i32,
     pub width: cui_size,
@@ -171,6 +237,12 @@ pub struct cui_candlestick_opts {
     pub ohlc: bool,
     pub up: cui_color,
     pub down: cui_color,
+}
+impl Default for cui_candlestick_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // Card stack: a deck where the top card can be flicked away left or right.
@@ -198,36 +270,54 @@ pub struct cui_carousel_opts {
 
 // Onboarding checklist: a card with progress and steps. The first open step
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_check_step {
     pub title: *const c_char,
     pub description: *const c_char,
     pub action: *const c_char,
     pub done: bool,
 }
+impl Default for cui_check_step {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_checklist_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_checklist_opts {
     pub _pad: i32,
     pub title: *const c_char,
     pub description: *const c_char,
 }
+impl Default for cui_checklist_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Radio cards: larger selectable cards for choices that need a description
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_choice {
     pub title: *const c_char,
     pub description: *const c_char,
     pub icon: *const c_char,
     pub badge: *const c_char,
 }
+impl Default for cui_choice {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_code_editor_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_code_editor_opts {
     pub _pad: i32,
     pub lang: *const c_char,
@@ -242,6 +332,12 @@ pub struct cui_code_editor_opts {
     pub placeholder: *const c_char,
     pub marks: *const cui_text_mark,
     pub mark_count: i32,
+}
+impl Default for cui_code_editor_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_code_editor_result
@@ -265,7 +361,7 @@ pub struct cui_code_editor_result {
 
 // Code block with syntax highlighting (lang: "c", "cpp", "js", "ts",
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_code_opts {
     pub _pad: i32,
     pub lang: *const c_char,
@@ -277,10 +373,16 @@ pub struct cui_code_opts {
     pub size: f32,
     pub no_header: bool,
 }
+impl Default for cui_code_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_comment_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_comment_opts {
     pub _pad: i32,
     pub time: *const c_char,
@@ -289,6 +391,12 @@ pub struct cui_comment_opts {
     pub liked: *mut bool,
     pub edited: bool,
     pub badge: *const c_char,
+}
+impl Default for cui_comment_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // Version history: the branch lanes drawn beside each commit, newest first,
@@ -311,12 +419,18 @@ impl Default for cui_commit {
 
 // cui_commit_graph_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_commit_graph_opts {
     pub _pad: i32,
     pub width: cui_size,
     pub height: f32,
     pub selected: *mut i32,
+}
+impl Default for cui_commit_graph_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_commit_graph_result
@@ -330,7 +444,7 @@ pub struct cui_commit_graph_result {
 
 // Before and after: drag the divider to compare two images. *pos is 0..1.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_compare_opts {
     pub _pad: i32,
     pub width: cui_size,
@@ -339,10 +453,16 @@ pub struct cui_compare_opts {
     pub after_label: *const c_char,
     pub aspect: f32,
 }
+impl Default for cui_compare_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Two step destructive button: the first click morphs it into a confirm
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_confirm_opts {
     pub _pad: i32,
     pub confirm_label: *const c_char,
@@ -351,10 +471,16 @@ pub struct cui_confirm_opts {
     pub size: c_int,
     pub timeout: f32,
 }
+impl Default for cui_confirm_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Confirm popover: a small question anchored to the previous component.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_confirm_popover_opts {
     pub _pad: i32,
     pub title: *const c_char,
@@ -363,6 +489,12 @@ pub struct cui_confirm_popover_opts {
     pub cancel_label: *const c_char,
     pub danger: bool,
     pub placement: c_int,
+}
+impl Default for cui_confirm_popover_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // Countdown: days, hours, minutes and seconds as tiles whose digits roll.
@@ -376,7 +508,7 @@ pub struct cui_countdown_opts {
 
 // Odometer: a number whose digits roll to their new values.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_counter_opts {
     pub _pad: i32,
     pub format: *const c_char,
@@ -385,10 +517,16 @@ pub struct cui_counter_opts {
     pub color: cui_color,
     pub group_thousands: bool,
 }
+impl Default for cui_counter_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Test coverage by folder and file: the files' paths make the tree, each
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_coverage_file {
     pub path: *const c_char,
     pub lines: i32,
@@ -397,6 +535,12 @@ pub struct cui_coverage_file {
     pub branches_hit: i32,
     pub functions: i32,
     pub functions_hit: i32,
+}
+impl Default for cui_coverage_file {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_coverage_opts
@@ -457,7 +601,7 @@ pub struct cui_curve_key {
 
 // cui_curve_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_curve_opts {
     pub _pad: i32,
     pub x_min: f32,
@@ -474,6 +618,12 @@ pub struct cui_curve_opts {
     pub snap: bool,
     pub show_playhead: bool,
     pub playhead: f32,
+}
+impl Default for cui_curve_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_curve_result
@@ -500,12 +650,18 @@ pub struct cui_date {
 
 // cui_date_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_date_opts {
     pub _pad: i32,
     pub label: *const c_char,
     pub placeholder: *const c_char,
     pub width: cui_size,
+}
+impl Default for cui_date_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // Date ranges. A zero start means nothing is chosen.
@@ -518,7 +674,7 @@ pub struct cui_date_range {
 
 // cui_date_range_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_date_range_opts {
     pub _pad: i32,
     pub label: *const c_char,
@@ -526,10 +682,16 @@ pub struct cui_date_range_opts {
     pub width: cui_size,
     pub no_presets: bool,
 }
+impl Default for cui_date_range_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_diagnostic
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_diagnostic {
     pub severity: c_int,
     pub message: *const c_char,
@@ -538,6 +700,12 @@ pub struct cui_diagnostic {
     pub column: i32,
     pub source: *const c_char,
     pub code: *const c_char,
+}
+impl Default for cui_diagnostic {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // The same diff without a view. Old lines [old_start, old_start + old_count)
@@ -552,7 +720,7 @@ pub struct cui_diff_hunk {
 
 // cui_diff_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_diff_opts {
     pub _pad: i32,
     pub mode: c_int,
@@ -567,6 +735,12 @@ pub struct cui_diff_opts {
     pub width: cui_size,
     pub height: f32,
     pub size: f32,
+}
+impl Default for cui_diff_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // Word marks between two versions of one line, as byte ranges (a length of -1
@@ -618,12 +792,18 @@ pub struct cui_diff_stats {
 
 // Document tabs: editor style tabs. Clicking selects (*selected is
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_doc_tab {
     pub title: *const c_char,
     pub icon: *const c_char,
     pub tooltip: *const c_char,
     pub dirty: bool,
+}
+impl Default for cui_doc_tab {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_doc_tabs_opts
@@ -667,16 +847,22 @@ pub struct cui_dock_opts {
 
 // Returns true while the panel's content should be built; then call
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_dock_panel_opts {
     pub _pad: i32,
     pub icon: *const c_char,
     pub dirty: bool,
 }
+impl Default for cui_dock_panel_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Dockspace: an IDE style workspace that lays out your panels in a tree of
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_dockspace_opts {
     pub _pad: i32,
     pub layout: *const c_char,
@@ -685,6 +871,12 @@ pub struct cui_dockspace_opts {
     pub min_panel_width: f32,
     pub min_panel_height: f32,
     pub shortcuts: bool,
+}
+impl Default for cui_dockspace_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_draw_cmd
@@ -699,7 +891,7 @@ pub struct cui_draw_cmd {
 
 // cui_draw_data
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_draw_data {
     pub vertices: *const cui_vertex,
     pub vertex_count: i32,
@@ -712,10 +904,16 @@ pub struct cui_draw_data {
     pub clear_color: cui_color,
     pub font_atlas: usize,
 }
+impl Default for cui_draw_data {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Dropzone: drop files from the OS, or click to browse. Returns the number
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_dropzone_opts {
     pub _pad: i32,
     pub title: *const c_char,
@@ -726,10 +924,16 @@ pub struct cui_dropzone_opts {
     pub width: cui_size,
     pub compact: bool,
 }
+impl Default for cui_dropzone_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Emoji picker: search, groups with tabs, recent emoji, skin tones and a preview with the
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_emoji_picker_opts {
     pub _pad: i32,
     pub width: cui_size,
@@ -746,16 +950,28 @@ pub struct cui_emoji_picker_opts {
     pub no_preview: bool,
     pub no_tone: bool,
 }
+impl Default for cui_emoji_picker_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Expandable card: a card whose header opens a body with a height spring.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_expandable_card_opts {
     pub _pad: i32,
     pub description: *const c_char,
     pub icon: *const c_char,
     pub badge: *const c_char,
     pub badge_tone: c_int,
+}
+impl Default for cui_expandable_card_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // Text clamped to a few lines with a fade and Show more / Show less.
@@ -771,7 +987,7 @@ pub struct cui_expandable_text_opts {
 
 // cui_fader_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_fader_opts {
     pub _pad: i32,
     pub label: *const c_char,
@@ -787,6 +1003,12 @@ pub struct cui_fader_opts {
     pub meter_channels: i32,
     pub hide_value: bool,
     pub disabled: bool,
+}
+impl Default for cui_fader_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_feature_flag
@@ -824,7 +1046,7 @@ pub struct cui_feature_flags_result {
 
 // cui_file_browser_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_file_browser_opts {
     pub _pad: i32,
     pub width: cui_size,
@@ -839,20 +1061,32 @@ pub struct cui_file_browser_opts {
     pub list_user: *mut c_void,
     pub max_entries: i32,
 }
+impl Default for cui_file_browser_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_file_browser_result
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_file_browser_result {
     pub picked: *const c_char,
     pub selected: *const c_char,
     pub navigated: bool,
     pub error: bool,
 }
+impl Default for cui_file_browser_result {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_file_picker_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_file_picker_opts {
     pub _pad: i32,
     pub title: *const c_char,
@@ -865,15 +1099,27 @@ pub struct cui_file_picker_opts {
     pub list: cui_file_list_fn,
     pub list_user: *mut c_void,
 }
+impl Default for cui_file_picker_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Filter bar: a search field, a chip per active filter (click it to pick
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_filter_field {
     pub name: *const c_char,
     pub icon: *const c_char,
     pub options: *const *const c_char,
     pub option_count: i32,
+}
+impl Default for cui_filter_field {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_flame_opts
@@ -899,13 +1145,19 @@ pub struct cui_flame_result {
 
 // Flame graph / profiler timeline: time runs left to right, call depth top to
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_flame_span {
     pub name: *const c_char,
     pub start: f64,
     pub end: f64,
     pub depth: i32,
     pub color_key: u32,
+}
+impl Default for cui_flame_span {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_flame_view
@@ -919,13 +1171,19 @@ pub struct cui_flame_view {
 
 // Funnel: stages narrowing by value, with the conversion between them.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_funnel_opts {
     pub _pad: i32,
     pub width: cui_size,
     pub height: f32,
     pub format: *const c_char,
     pub color: cui_color,
+}
+impl Default for cui_funnel_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_gantt_opts
@@ -942,7 +1200,7 @@ pub struct cui_gantt_opts {
 
 // Gantt chart: a task list beside a timeline of bars. Drag a bar to move
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_gantt_task {
     pub name: *const c_char,
     pub owner: *const c_char,
@@ -952,6 +1210,12 @@ pub struct cui_gantt_task {
     pub tone: c_int,
     pub depends_on: i32,
     pub milestone: bool,
+}
+impl Default for cui_gantt_task {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // Radial gauge: one value on a dial with colored bands, labelled ticks, a
@@ -964,12 +1228,18 @@ pub struct cui_gauge_band {
 
 // cui_gradient_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_gradient_opts {
     pub _pad: i32,
     pub width: cui_size,
     pub height: f32,
     pub selected: *mut i32,
+}
+impl Default for cui_gradient_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_gradient_result
@@ -1013,22 +1283,34 @@ pub struct cui_graph_edge {
 
 // Nodes and directed edges laid out in layers (each edge points to a later
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_graph_node {
     pub label: *const c_char,
     pub detail: *const c_char,
     pub tone: c_int,
 }
+impl Default for cui_graph_node {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_graph_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_graph_opts {
     pub _pad: i32,
     pub width: cui_size,
     pub height: f32,
     pub top_down: bool,
     pub selected: *mut i32,
+}
+impl Default for cui_graph_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_graph_result
@@ -1042,7 +1324,7 @@ pub struct cui_graph_result {
 
 // A virtualized table for large data: sticky header, resizable and sortable
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_grid_column {
     pub title: *const c_char,
     pub width: f32,
@@ -1051,10 +1333,16 @@ pub struct cui_grid_column {
     pub fixed: bool,
     pub priority: i32,
 }
+impl Default for cui_grid_column {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_grid_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_grid_opts {
     pub _pad: i32,
     pub width: cui_size,
@@ -1067,10 +1355,16 @@ pub struct cui_grid_opts {
     pub hide_checkboxes: bool,
     pub anchor: *mut i32,
 }
+impl Default for cui_grid_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Heatmap: a rows x cols matrix (values[row * cols + col]) on one hue,
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_heatmap_opts {
     pub _pad: i32,
     pub row_labels: *const *const c_char,
@@ -1082,15 +1376,27 @@ pub struct cui_heatmap_opts {
     pub format: *const c_char,
     pub width: cui_size,
 }
+impl Default for cui_heatmap_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Hex viewer: offsets, bytes in hex and the same bytes as ASCII, in the code
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_hex_range {
     pub offset: usize,
     pub length: usize,
     pub tone: c_int,
     pub label: *const c_char,
+}
+impl Default for cui_hex_range {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_hex_result
@@ -1117,7 +1423,7 @@ pub struct cui_hex_selection {
 
 // cui_hex_view_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_hex_view_opts {
     pub _pad: i32,
     pub width: cui_size,
@@ -1131,33 +1437,57 @@ pub struct cui_hex_view_opts {
     pub no_header: bool,
     pub size: f32,
 }
+impl Default for cui_hex_view_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Range slider over a histogram of the data it filters.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_histogram_opts {
     pub _pad: i32,
     pub height: f32,
     pub format: *const c_char,
 }
+impl Default for cui_histogram_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Event counts over time, stacked by series (log levels, status classes), as
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_histogram_series {
     pub name: *const c_char,
     pub counts: *const f32,
     pub tone: c_int,
 }
+impl Default for cui_histogram_series {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Hold to confirm: a destructive action that fills while held and fires when
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_hold_opts {
     pub _pad: i32,
     pub duration: f32,
     pub icon: *const c_char,
     pub variant: c_int,
+}
+impl Default for cui_hold_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // Hover card: rich content that appears when the pointer rests on the
@@ -1204,13 +1534,19 @@ pub struct cui_image_viewer_opts {
 
 // Inline edit: text that turns into a field in place. Click (or Enter when
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_inline_edit_opts {
     pub _pad: i32,
     pub font: i32,
     pub size: f32,
     pub placeholder: *const c_char,
     pub width: cui_size,
+}
+impl Default for cui_inline_edit_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // Property inspector: labelled rows in folding groups, a label column on the
@@ -1261,16 +1597,22 @@ pub struct cui_key_combo {
 
 // A keyboard with your shortcuts on it: each bound key shows its action and
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_keymap_binding {
     pub combo: cui_key_combo,
     pub action: *const c_char,
     pub category: i32,
 }
+impl Default for cui_keymap_binding {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_keymap_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_keymap_opts {
     pub _pad: i32,
     pub width: cui_size,
@@ -1278,6 +1620,12 @@ pub struct cui_keymap_opts {
     pub category_count: i32,
     pub mods: *mut i32,
     pub no_function_row: bool,
+}
+impl Default for cui_keymap_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_keymap_result
@@ -1290,7 +1638,7 @@ pub struct cui_keymap_result {
 
 // Knob, fader and level meter: the controls of audio, synth and mixer panels.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_knob_opts {
     pub _pad: i32,
     pub label: *const c_char,
@@ -1305,10 +1653,16 @@ pub struct cui_knob_opts {
     pub disabled: bool,
     pub color: cui_color,
 }
+impl Default for cui_knob_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_kv_editor_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_kv_editor_opts {
     pub _pad: i32,
     pub key_placeholder: *const c_char,
@@ -1317,6 +1671,12 @@ pub struct cui_kv_editor_opts {
     pub no_secrets: bool,
     pub read_only: bool,
     pub width: cui_size,
+}
+impl Default for cui_kv_editor_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // Rows of key = value pairs: HTTP headers, query parameters, environment
@@ -1421,7 +1781,7 @@ pub struct cui_markdown_opts {
 
 // cui_markdown_result
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_markdown_result {
     pub link: *const c_char,
     pub hovered_link: *const c_char,
@@ -1429,6 +1789,12 @@ pub struct cui_markdown_result {
     pub task_line: i32,
     pub task_checked: bool,
     pub height: f32,
+}
+impl Default for cui_markdown_result {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // One menu of the bar. Returns true while its items should be built; call
@@ -1451,7 +1817,7 @@ pub struct cui_menu_bar_opts {
 
 // Money field: shows the amount with thousands separators, edits as plain
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_money_opts {
     pub _pad: i32,
     pub label: *const c_char,
@@ -1461,10 +1827,16 @@ pub struct cui_money_opts {
     pub width: cui_size,
     pub hint: *const c_char,
 }
+impl Default for cui_money_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Month calendar: a month grid with events. All-day and multi-day events
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_month_event {
     pub title: *const c_char,
     pub start: cui_date,
@@ -1473,10 +1845,16 @@ pub struct cui_month_event {
     pub all_day: bool,
     pub tone: c_int,
 }
+impl Default for cui_month_event {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_month_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_month_opts {
     pub _pad: i32,
     pub selected: *mut cui_date,
@@ -1486,6 +1864,12 @@ pub struct cui_month_opts {
     pub day_names: *const *const c_char,
     pub hour12: bool,
     pub today: cui_date,
+}
+impl Default for cui_month_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_month_result
@@ -1500,7 +1884,7 @@ pub struct cui_month_result {
 
 // Multi-select: a field with chips for the chosen items and a list with
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_multi_select_opts {
     pub _pad: i32,
     pub label: *const c_char,
@@ -1509,6 +1893,12 @@ pub struct cui_multi_select_opts {
     pub searchable: bool,
     pub max_chips: i32,
     pub width: cui_size,
+}
+impl Default for cui_multi_select_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // HTTP requests as a table with a timing bar each: queued, DNS, connect, TLS,
@@ -1545,11 +1935,17 @@ pub struct cui_node_editor_opts {
 
 // A node at canvas position (*x, *y), updated while it is dragged. Returns
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_node_opts {
     pub _pad: i32,
     pub width: f32,
     pub icon: *const c_char,
+}
+impl Default for cui_node_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // Node editor: nodes with input and output pins on a canvas that pans and
@@ -1563,7 +1959,7 @@ pub struct cui_node_view {
 
 // Now playing card: artwork, title, artist, a scrubber and transport buttons.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_now_playing {
     pub title: *const c_char,
     pub artist: *const c_char,
@@ -1572,6 +1968,12 @@ pub struct cui_now_playing {
     pub position: f32,
     pub duration: f32,
     pub playing: bool,
+}
+impl Default for cui_now_playing {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_now_playing_opts
@@ -1585,7 +1987,7 @@ pub struct cui_now_playing_opts {
 
 // Path bar: a breadcrumb for file and scene paths. Segments are clickable,
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_path_bar_opts {
     pub _pad: i32,
     pub icon: *const c_char,
@@ -1596,14 +1998,26 @@ pub struct cui_path_bar_opts {
     pub menus: bool,
     pub no_edit: bool,
 }
+impl Default for cui_path_bar_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_path_bar_result
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_path_bar_result {
     pub clicked: i32,
     pub submitted: *const c_char,
     pub editing: bool,
+}
+impl Default for cui_path_bar_result {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // A row with a pin on the left (input) or right (output). type picks the pin
@@ -1616,7 +2030,7 @@ pub struct cui_pin_opts {
 
 // cui_pipeline_job
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_pipeline_job {
     pub name: *const c_char,
     pub stage: i32,
@@ -1624,14 +2038,26 @@ pub struct cui_pipeline_job {
     pub duration: f32,
     pub allow_failure: bool,
 }
+impl Default for cui_pipeline_job {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_pipeline_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_pipeline_opts {
     pub _pad: i32,
     pub width: cui_size,
     pub selected: *mut i32,
+}
+impl Default for cui_pipeline_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_pipeline_result
@@ -1644,7 +2070,7 @@ pub struct cui_pipeline_result {
 
 // Platform services. The built-in backends set these.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_platform_iface {
     pub user: *mut c_void,
     pub set_clipboard: Option<unsafe extern "C" fn(*mut c_void, *const c_char)>,
@@ -1652,6 +2078,12 @@ pub struct cui_platform_iface {
     pub set_cursor: Option<unsafe extern "C" fn(*mut c_void, c_int)>,
     pub set_text_input_rect: Option<unsafe extern "C" fn(*mut c_void, cui_rect)>,
     pub draw_emoji: Option<unsafe extern "C" fn(*mut c_void, *const c_char, i32, i32, *mut u8) -> bool>,
+}
+impl Default for cui_platform_iface {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // Popover anchored to the previous component. Toggle it with
@@ -1667,12 +2099,18 @@ pub struct cui_popover_opts {
 
 // Presence: who is here now. Overlapping avatars with a colored ring each,
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_presence_user {
     pub name: *const c_char,
     pub color: cui_color,
     pub avatar: usize,
     pub idle: bool,
+}
+impl Default for cui_presence_user {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_problems_opts
@@ -1696,7 +2134,7 @@ pub struct cui_problems_result {
 
 // cui_prop_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_prop_opts {
     pub _pad: i32,
     pub min: f32,
@@ -1709,15 +2147,27 @@ pub struct cui_prop_opts {
     pub disabled: bool,
     pub checkbox: bool,
 }
+impl Default for cui_prop_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_query_field
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_query_field {
     pub name: *const c_char,
     pub type_: c_int,
     pub choices: *const *const c_char,
     pub choice_count: i32,
+}
+impl Default for cui_query_field {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_query_node
@@ -1750,7 +2200,7 @@ pub struct cui_query_opts {
 
 // Radar chart: series over shared axes (series[i].values[axis]).
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_radar_opts {
     pub _pad: i32,
     pub size: f32,
@@ -1758,10 +2208,16 @@ pub struct cui_radar_opts {
     pub format: *const c_char,
     pub no_legend: bool,
 }
+impl Default for cui_radar_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_radial_gauge_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_radial_gauge_opts {
     pub _pad: i32,
     pub label: *const c_char,
@@ -1776,6 +2232,12 @@ pub struct cui_radial_gauge_opts {
     pub show_target: bool,
     pub no_needle: bool,
 }
+impl Default for cui_radial_gauge_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_radio_cards_opts
 #[repr(C)]
@@ -1787,11 +2249,17 @@ pub struct cui_radio_cards_opts {
 
 // Reactions: icon pills with counts. Clicking toggles `active` and adjusts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_reaction {
     pub icon: *const c_char,
     pub count: i32,
     pub active: bool,
+}
+impl Default for cui_reaction {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_regex_match
@@ -1814,41 +2282,65 @@ impl Default for cui_regex_match {
 
 // A pattern field with flags over a test text: every match is highlighted in
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_regex_tester_opts {
     pub _pad: i32,
     pub width: cui_size,
     pub height: f32,
     pub flags: *mut i32,
 }
+impl Default for cui_regex_tester_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_regex_tester_result
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_regex_tester_result {
     pub valid: bool,
     pub matches: i32,
     pub error: *const c_char,
 }
+impl Default for cui_regex_tester_result {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // How CUI talks to a renderer. The built-in renderers fill this in for you
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_renderer_iface {
     pub user: *mut c_void,
     pub texture_create: Option<unsafe extern "C" fn(*mut c_void, i32, i32, c_int, *const c_void) -> usize>,
     pub texture_update: Option<unsafe extern "C" fn(*mut c_void, usize, i32, i32, i32, i32, *const c_void, i32)>,
     pub texture_destroy: Option<unsafe extern "C" fn(*mut c_void, usize)>,
 }
+impl Default for cui_renderer_iface {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_request_bar_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_request_bar_opts {
     pub _pad: i32,
     pub width: cui_size,
     pub loading: bool,
     pub placeholder: *const c_char,
+}
+impl Default for cui_request_bar_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_request_bar_result
@@ -1862,7 +2354,7 @@ pub struct cui_request_bar_result {
 
 // Activity rings: concentric progress rings; values past 1 keep winding.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_rings_opts {
     pub _pad: i32,
     pub size: f32,
@@ -1871,10 +2363,16 @@ pub struct cui_rings_opts {
     pub caption: *const c_char,
     pub legend: bool,
 }
+impl Default for cui_rings_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Ruler slider: a tape measure that slides under a fixed marker, with
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_ruler_opts {
     pub _pad: i32,
     pub step: f32,
@@ -1883,6 +2381,12 @@ pub struct cui_ruler_opts {
     pub format: *const c_char,
     pub unit: *const c_char,
     pub width: cui_size,
+}
+impl Default for cui_ruler_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // Sankey: flows between nodes; columns follow the links from the sources.
@@ -1896,7 +2400,7 @@ pub struct cui_sankey_link {
 
 // cui_sankey_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_sankey_opts {
     pub _pad: i32,
     pub width: cui_size,
@@ -1904,10 +2408,16 @@ pub struct cui_sankey_opts {
     pub format: *const c_char,
     pub node_width: f32,
 }
+impl Default for cui_sankey_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_scatter_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_scatter_opts {
     pub _pad: i32,
     pub width: cui_size,
@@ -1918,16 +2428,28 @@ pub struct cui_scatter_opts {
     pub y_format: *const c_char,
     pub no_legend: bool,
 }
+impl Default for cui_scatter_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Scatter (or bubble) chart: points per series, optional sizes.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_scatter_series {
     pub name: *const c_char,
     pub points: *const cui_vec2,
     pub sizes: *const f32,
     pub count: i32,
     pub color: cui_color,
+}
+impl Default for cui_scatter_series {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // A cron schedule edited the friendly way: every N minutes, hourly at a
@@ -1952,7 +2474,7 @@ pub struct cui_schedule_result {
 
 // Scrub field: drag sideways anywhere on it to change the value (Shift for
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_scrub_opts {
     pub _pad: i32,
     pub step: f32,
@@ -1961,19 +2483,31 @@ pub struct cui_scrub_opts {
     pub icon: *const c_char,
     pub width: cui_size,
 }
+impl Default for cui_scrub_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_shortcut_recorder_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_shortcut_recorder_opts {
     pub _pad: i32,
     pub placeholder: *const c_char,
     pub width: cui_size,
 }
+impl Default for cui_shortcut_recorder_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Signature pad: draw with the mouse or a pen. The strokes are kept for you;
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_signature_opts {
     pub _pad: i32,
     pub width: cui_size,
@@ -1981,28 +2515,46 @@ pub struct cui_signature_opts {
     pub placeholder: *const c_char,
     pub ink: cui_color,
 }
+impl Default for cui_signature_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Speed dial: a round floating action button that fans out related actions.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_speed_action {
     pub icon: *const c_char,
     pub label: *const c_char,
 }
+impl Default for cui_speed_action {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_speed_dial_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_speed_dial_opts {
     pub _pad: i32,
     pub icon: *const c_char,
     pub placement: c_int,
     pub tooltip: *const c_char,
 }
+impl Default for cui_speed_dial_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Split bar: one bar split into parts, with a legend of values and shares.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_split_bar_opts {
     pub _pad: i32,
     pub width: cui_size,
@@ -2010,10 +2562,16 @@ pub struct cui_split_bar_opts {
     pub format: *const c_char,
     pub no_legend: bool,
 }
+impl Default for cui_split_bar_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Split button: a main action with a menu of related actions on the chevron.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_split_button_opts {
     pub _pad: i32,
     pub variant: c_int,
@@ -2021,6 +2579,12 @@ pub struct cui_split_button_opts {
     pub icon: *const c_char,
     pub item_icons: *const *const c_char,
     pub disabled: bool,
+}
+impl Default for cui_split_button_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // Spotlight card: a soft light follows the pointer across the card and lights
@@ -2038,7 +2602,7 @@ pub struct cui_spotlight_opts {
 
 // An exception and its call stack: the error's type and message, then each
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_stack_frame {
     pub function: *const c_char,
     pub file: *const c_char,
@@ -2049,16 +2613,28 @@ pub struct cui_stack_frame {
     pub source_count: i32,
     pub source_first: i32,
 }
+impl Default for cui_stack_frame {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_stack_trace_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_stack_trace_opts {
     pub _pad: i32,
     pub width: cui_size,
     pub title: *const c_char,
     pub message: *const c_char,
     pub lang: *const c_char,
+}
+impl Default for cui_stack_trace_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_stack_trace_result
@@ -2078,7 +2654,7 @@ pub struct cui_status_bar_opts {
 
 // cui_status_button_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_status_button_opts {
     pub _pad: i32,
     pub busy_label: *const c_char,
@@ -2088,10 +2664,16 @@ pub struct cui_status_button_opts {
     pub variant: c_int,
     pub size: c_int,
 }
+impl Default for cui_status_button_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_status_item_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_status_item_opts {
     pub _pad: i32,
     pub icon: *const c_char,
@@ -2099,15 +2681,27 @@ pub struct cui_status_item_opts {
     pub tooltip: *const c_char,
     pub disabled: bool,
 }
+impl Default for cui_status_item_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // A small progress bar with an optional label. value is 0..1.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_status_progress_opts {
     pub _pad: i32,
     pub label: *const c_char,
     pub indeterminate: bool,
     pub width: f32,
+}
+impl Default for cui_status_progress_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // Text the components show, for another language. CUI keeps the pointer (the
@@ -2130,20 +2724,32 @@ impl Default for cui_strings {
 
 // Swipe actions: drag a row sideways (or swipe on a trackpad) to reveal
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_swipe_action {
     pub icon: *const c_char,
     pub label: *const c_char,
     pub tone: c_int,
 }
+impl Default for cui_swipe_action {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Bottom tab bar for compact layouts, with a pill that glides to the selection.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_tab_bar_item {
     pub icon: *const c_char,
     pub label: *const c_char,
     pub badge: i32,
+}
+impl Default for cui_tab_bar_item {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_tab_bar_opts
@@ -2157,13 +2763,19 @@ pub struct cui_tab_bar_opts {
 
 // Tag input: tags are stored comma separated in buf. Enter or comma adds the
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_tag_opts {
     pub _pad: i32,
     pub label: *const c_char,
     pub placeholder: *const c_char,
     pub max_tags: i32,
     pub width: cui_size,
+}
+impl Default for cui_tag_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_terminal_buffer
@@ -2201,7 +2813,7 @@ pub struct cui_terminal_line {
 
 // cui_terminal_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_terminal_opts {
     pub _pad: i32,
     pub width: cui_size,
@@ -2210,13 +2822,25 @@ pub struct cui_terminal_opts {
     pub prompt: *const c_char,
     pub no_input: bool,
 }
+impl Default for cui_terminal_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_terminal_result
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_terminal_result {
     pub command: *const c_char,
     pub interrupt: bool,
+}
+impl Default for cui_terminal_result {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_test_explorer_opts
@@ -2244,13 +2868,19 @@ pub struct cui_test_explorer_result {
 
 // Test results as a tree: suites fold, each test shows its status and time,
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_test_item {
     pub name: *const c_char,
     pub depth: i32,
     pub status: c_int,
     pub duration: f32,
     pub message: *const c_char,
+}
+impl Default for cui_test_item {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // a highlighted range of bytes: color 0 is the accent, 1 to 6 the series colors
@@ -2275,12 +2905,18 @@ pub struct cui_text_metrics {
 
 // Ticker: items that scroll by continuously, pausing on hover.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_ticker_item {
     pub label: *const c_char,
     pub value: *const c_char,
     pub delta: f32,
     pub lower_is_better: bool,
+}
+impl Default for cui_ticker_item {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_ticker_opts
@@ -2294,7 +2930,7 @@ pub struct cui_ticker_opts {
 
 // Control tile: a large toggle with an icon, a label and a state line.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_tile_opts {
     pub _pad: i32,
     pub icon: *const c_char,
@@ -2302,6 +2938,12 @@ pub struct cui_tile_opts {
     pub color: cui_color,
     pub width: cui_size,
     pub wide: bool,
+}
+impl Default for cui_tile_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_time_histogram_opts
@@ -2324,7 +2966,7 @@ pub struct cui_time_histogram_result {
 
 // Time picker: a field that opens hour and minute columns. hour is 0..23.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_time_opts {
     pub _pad: i32,
     pub label: *const c_char,
@@ -2332,10 +2974,16 @@ pub struct cui_time_opts {
     pub minute_step: i32,
     pub width: cui_size,
 }
+impl Default for cui_time_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_timeline_clip
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_timeline_clip {
     pub start: f32,
     pub end: f32,
@@ -2343,10 +2991,16 @@ pub struct cui_timeline_clip {
     pub name: *const c_char,
     pub selected: bool,
 }
+impl Default for cui_timeline_clip {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_timeline_editor_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_timeline_editor_opts {
     pub _pad: i32,
     pub start: f32,
@@ -2364,6 +3018,12 @@ pub struct cui_timeline_editor_opts {
     pub track_width: f32,
     pub toggles: bool,
     pub free_drag: bool,
+}
+impl Default for cui_timeline_editor_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_timeline_editor_result
@@ -2392,7 +3052,7 @@ pub struct cui_timeline_editor_result {
 
 // cui_timeline_track
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_timeline_track {
     pub name: *const c_char,
     pub icon: *const c_char,
@@ -2408,6 +3068,12 @@ pub struct cui_timeline_track {
     pub clips: *mut cui_timeline_clip,
     pub clip_count: i32,
 }
+impl Default for cui_timeline_track {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_timeline_view
 #[repr(C)]
@@ -2420,16 +3086,22 @@ pub struct cui_timeline_view {
 
 // Table of contents for a scroll area: highlights the section in view on a
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_toc_item {
     pub title: *const c_char,
     pub anchor: *const c_char,
     pub level: i32,
 }
+impl Default for cui_toc_item {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Toggle group: a row of toggles (bold, italic...). values[i] is toggled
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_toggle_group_opts {
     pub _pad: i32,
     pub icons: *const *const c_char,
@@ -2437,10 +3109,16 @@ pub struct cui_toggle_group_opts {
     pub icon_only: bool,
     pub size: c_int,
 }
+impl Default for cui_toggle_group_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_tool_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_tool_opts {
     pub _pad: i32,
     pub label: *const c_char,
@@ -2448,6 +3126,12 @@ pub struct cui_tool_opts {
     pub shortcut: *const c_char,
     pub toggle: *mut bool,
     pub disabled: bool,
+}
+impl Default for cui_tool_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // Toolbar: a row of compact icon buttons, toggles, separators and small text
@@ -2460,7 +3144,7 @@ pub struct cui_toolbar_opts {
 
 // cui_tour_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_tour_opts {
     pub _pad: i32,
     pub width: f32,
@@ -2471,29 +3155,47 @@ pub struct cui_tour_opts {
     pub done_label: *const c_char,
     pub count_format: *const c_char,
 }
+impl Default for cui_tour_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // Guided tour: a spotlight on one control at a time, with a card beside it
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_tour_step {
     pub target: u32,
     pub title: *const c_char,
     pub body: *const c_char,
     pub placement: c_int,
 }
+impl Default for cui_tour_step {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_trace_marker
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_trace_marker {
     pub name: *const c_char,
     pub time: f64,
     pub tone: c_int,
 }
+impl Default for cui_trace_marker {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_trace_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_trace_opts {
     pub _pad: i32,
     pub width: cui_size,
@@ -2501,6 +3203,12 @@ pub struct cui_trace_opts {
     pub row_height: f32,
     pub markers: *const cui_trace_marker,
     pub marker_count: i32,
+}
+impl Default for cui_trace_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_trace_result
@@ -2514,7 +3222,7 @@ pub struct cui_trace_result {
 
 // cui_trace_span
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_trace_span {
     pub name: *const c_char,
     pub start: f64,
@@ -2523,13 +3231,25 @@ pub struct cui_trace_span {
     pub depth: i32,
     pub color_key: u32,
 }
+impl Default for cui_trace_span {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // A tracing timeline: one lane per thread, process or service, each with its
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_trace_track {
     pub name: *const c_char,
     pub collapsed: bool,
+}
+impl Default for cui_trace_track {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_trace_view
@@ -2555,17 +3275,23 @@ pub struct cui_tree_node {
 
 // Tree view node.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_tree_opts {
     pub _pad: i32,
     pub icon: *const c_char,
     pub leaf: bool,
     pub selected: bool,
 }
+impl Default for cui_tree_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_tree_table_events
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_tree_table_events {
     pub activated: i32,
     pub expanded: i32,
@@ -2575,10 +3301,16 @@ pub struct cui_tree_table_events {
     pub selection_changed: bool,
     pub sort_changed: bool,
 }
+impl Default for cui_tree_table_events {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_tree_table_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_tree_table_opts {
     pub _pad: i32,
     pub width: cui_size,
@@ -2591,15 +3323,27 @@ pub struct cui_tree_table_opts {
     pub label: Option<unsafe extern "C" fn(*mut c_void, i32) -> *const c_char>,
     pub user: *mut c_void,
 }
+impl Default for cui_tree_table_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_treemap_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_treemap_opts {
     pub _pad: i32,
     pub width: cui_size,
     pub height: f32,
     pub format: *const c_char,
+}
+impl Default for cui_treemap_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_uptime_opts
@@ -2621,11 +3365,17 @@ pub struct cui_uptime_result {
 
 // A status page: each service with its current state, its uptime over the
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_uptime_service {
     pub name: *const c_char,
     pub days: *const f32,
     pub day_count: i32,
+}
+impl Default for cui_uptime_service {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_vertex
@@ -2661,7 +3411,7 @@ pub struct cui_voice_orb_opts {
 
 // Waffle: a 10 x 10 grid of squares split by share, with a legend.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_waffle_opts {
     pub _pad: i32,
     pub cell: f32,
@@ -2669,10 +3419,16 @@ pub struct cui_waffle_opts {
     pub rows: i32,
     pub format: *const c_char,
 }
+impl Default for cui_waffle_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 // cui_waterfall_opts
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_waterfall_opts {
     pub _pad: i32,
     pub width: cui_size,
@@ -2680,6 +3436,12 @@ pub struct cui_waterfall_opts {
     pub selected: *mut i32,
     pub dom_loaded: f64,
     pub loaded: f64,
+}
+impl Default for cui_waterfall_opts {
+    fn default() -> Self {
+        // SAFETY: see above — a POD struct accepts the zeroed value
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 // cui_waterfall_result

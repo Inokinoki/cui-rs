@@ -345,7 +345,7 @@ pub type cui_input_flags = c_int;
 
 /// Options for every container (cui_box).
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_box {
     pub _pad: c_int,
     pub id: *const c_char,
@@ -384,9 +384,17 @@ pub struct cui_box {
     pub opacity: f32,
     pub direction: cui_direction,
 }
+impl Default for cui_box {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_card_opts {
     pub _pad: c_int,
     pub id: *const c_char,
@@ -405,9 +413,17 @@ pub struct cui_card_opts {
     pub muted: bool,
     pub selected: bool,
 }
+impl Default for cui_card_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_scroll_opts {
     pub _pad: c_int,
     pub id: *const c_char,
@@ -418,6 +434,14 @@ pub struct cui_scroll_opts {
     pub gap: f32,
     pub fade_edges: bool,
     pub fade_color: cui_color,
+}
+impl Default for cui_scroll_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 #[repr(C)]
@@ -437,7 +461,7 @@ pub struct cui_text_opts {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_button_opts {
     pub _pad: c_int,
     pub variant: cui_button_variant,
@@ -453,27 +477,51 @@ pub struct cui_button_opts {
     pub width: cui_size,
     pub color: cui_color,
 }
+impl Default for cui_button_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_segmented_opts {
     pub _pad: c_int,
     pub size: cui_control_size,
     pub full_width: bool,
     pub icons: *const *const c_char,
 }
+impl Default for cui_segmented_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_check_opts {
     pub _pad: c_int,
     pub description: *const c_char,
     pub disabled: bool,
     pub indeterminate: bool,
 }
+impl Default for cui_check_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_slider_opts {
     pub _pad: c_int,
     pub step: f32,
@@ -482,17 +530,33 @@ pub struct cui_slider_opts {
     pub disabled: bool,
     pub width: cui_size,
 }
+impl Default for cui_slider_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_chip_opts {
     pub _pad: c_int,
     pub icon: *const c_char,
     pub disabled: bool,
 }
+impl Default for cui_chip_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_input_opts {
     pub _pad: c_int,
     pub label: *const c_char,
@@ -511,9 +575,17 @@ pub struct cui_input_opts {
     pub prefix: *const c_char,
     pub suffix: *const c_char,
 }
+impl Default for cui_input_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_number_opts {
     pub _pad: c_int,
     pub label: *const c_char,
@@ -523,9 +595,17 @@ pub struct cui_number_opts {
     pub width: cui_size,
     pub suffix: *const c_char,
 }
+impl Default for cui_number_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_select_opts {
     pub _pad: c_int,
     pub label: *const c_char,
@@ -535,18 +615,34 @@ pub struct cui_select_opts {
     pub disabled: bool,
     pub width: cui_size,
 }
+impl Default for cui_select_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_tabs_opts {
     pub _pad: c_int,
     pub variant: cui_tabs_variant,
     pub icons: *const *const c_char,
     pub full_width: bool,
 }
+impl Default for cui_tabs_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_nav_opts {
     pub _pad: c_int,
     pub icon: *const c_char,
@@ -554,9 +650,17 @@ pub struct cui_nav_opts {
     pub selected: bool,
     pub group: *const c_char,
 }
+impl Default for cui_nav_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_dialog_opts {
     pub _pad: c_int,
     pub description: *const c_char,
@@ -564,18 +668,34 @@ pub struct cui_dialog_opts {
     pub no_close_button: bool,
     pub persistent: bool,
 }
+impl Default for cui_dialog_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_sheet_opts {
     pub _pad: c_int,
     pub side: cui_side,
     pub size: f32,
     pub description: *const c_char,
 }
+impl Default for cui_sheet_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_toast_opts {
     pub _pad: c_int,
     pub description: *const c_char,
@@ -584,9 +704,17 @@ pub struct cui_toast_opts {
     pub action: *const c_char,
     pub show_timer: bool,
 }
+impl Default for cui_toast_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_badge_opts {
     pub _pad: c_int,
     pub tone: cui_tone,
@@ -595,18 +723,34 @@ pub struct cui_badge_opts {
     pub icon: *const c_char,
     pub size: cui_control_size,
 }
+impl Default for cui_badge_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_empty_opts {
     pub _pad: c_int,
     pub icon: *const c_char,
     pub description: *const c_char,
     pub action: *const c_char,
 }
+impl Default for cui_empty_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_metric_opts {
     pub _pad: c_int,
     pub delta: f32,
@@ -617,14 +761,30 @@ pub struct cui_metric_opts {
     pub width: cui_size,
     pub lower_is_better: bool,
 }
+impl Default for cui_metric_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_table_column {
     pub title: *const c_char,
     pub width: cui_size,
     pub align: cui_text_align,
     pub sortable: bool,
+}
+impl Default for cui_table_column {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 #[repr(C)]
@@ -635,7 +795,7 @@ pub struct cui_table_sort {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_table_opts {
     pub _pad: c_int,
     pub sort: *mut cui_table_sort,
@@ -644,14 +804,30 @@ pub struct cui_table_opts {
     pub compact: bool,
     pub selectable: bool,
 }
+impl Default for cui_table_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_series {
     pub name: *const c_char,
     pub values: *const f32,
     pub count: c_int,
     pub color: cui_color,
+}
+impl Default for cui_series {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 #[repr(u32)]
@@ -664,7 +840,7 @@ pub enum cui_annotation_kind {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_chart_annotation {
     pub kind: cui_annotation_kind,
     pub x: f64,
@@ -673,9 +849,17 @@ pub struct cui_chart_annotation {
     pub detail: *const c_char,
     pub accent: bool,
 }
+impl Default for cui_chart_annotation {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_chart_opts {
     pub _pad: c_int,
     pub width: cui_size,
@@ -692,6 +876,14 @@ pub struct cui_chart_opts {
     pub max: f32,
     pub annotations: *const cui_chart_annotation,
     pub annotation_count: c_int,
+}
+impl Default for cui_chart_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 /* ==== Context and frame (cui.h) ==== */
@@ -902,7 +1094,7 @@ extern "C" {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_progress_opts {
     pub _pad: c_int,
     pub indeterminate: bool,
@@ -911,6 +1103,14 @@ pub struct cui_progress_opts {
     pub label: *const c_char,
     pub show_value: bool,
     pub width: cui_size,
+}
+impl Default for cui_progress_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 /* ==== Data display: table and charts (cui.h) ==== */
@@ -954,7 +1154,7 @@ pub enum cui_renderer_kind {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_app_desc {
     pub title: *const c_char,
     pub width: c_int,
@@ -970,6 +1170,14 @@ pub struct cui_app_desc {
     pub accent: cui_accent,
     pub follow_system_theme: bool,
     pub app_id: *const c_char,
+}
+impl Default for cui_app_desc {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 extern "C" {
@@ -1013,7 +1221,7 @@ extern "C" {
 /* ==== Menus, split, conversation, instruments, canvas (cui.h) ==== */
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_menu_opts {
     pub _pad: c_int,
     pub icon: *const c_char,
@@ -1022,9 +1230,17 @@ pub struct cui_menu_opts {
     pub width: f32,
     pub icon_only: bool,
 }
+impl Default for cui_menu_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_menu_item_opts {
     pub _pad: c_int,
     pub icon: *const c_char,
@@ -1032,6 +1248,14 @@ pub struct cui_menu_item_opts {
     pub danger: bool,
     pub disabled: bool,
     pub checked: bool,
+}
+impl Default for cui_menu_item_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 #[repr(C)]
@@ -1046,7 +1270,7 @@ pub struct cui_split_opts {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_avatar_opts {
     pub _pad: c_int,
     pub size: f32,
@@ -1054,9 +1278,17 @@ pub struct cui_avatar_opts {
     pub status: *const c_char,
     pub square: bool,
 }
+impl Default for cui_avatar_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_list_item_opts {
     pub _pad: c_int,
     pub icon: *const c_char,
@@ -1065,9 +1297,17 @@ pub struct cui_list_item_opts {
     pub selected: bool,
     pub avatar: *const c_char,
 }
+impl Default for cui_list_item_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_user_menu_opts {
     pub _pad: c_int,
     pub detail: *const c_char,
@@ -1077,9 +1317,17 @@ pub struct cui_user_menu_opts {
     pub placement: cui_placement,
     pub width: f32,
 }
+impl Default for cui_user_menu_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_timeline_opts {
     pub _pad: c_int,
     pub time: *const c_char,
@@ -1087,6 +1335,14 @@ pub struct cui_timeline_opts {
     pub icon: *const c_char,
     pub tone: cui_tone,
     pub last: bool,
+}
+impl Default for cui_timeline_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 #[repr(C)]
@@ -1104,7 +1360,7 @@ pub struct cui_text_fx_opts {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_chat_opts {
     pub _pad: c_int,
     pub mine: bool,
@@ -1116,6 +1372,14 @@ pub struct cui_chat_opts {
     pub avatar: cui_texture,
     pub markdown: bool,
     pub markdown_result: *mut c_void,
+}
+impl Default for cui_chat_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 #[repr(u32)]
@@ -1130,16 +1394,24 @@ pub enum cui_task_status {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_reasoning_opts {
     pub _pad: c_int,
     pub thinking: bool,
     pub seconds: f32,
     pub title: *const c_char,
 }
+impl Default for cui_reasoning_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_tool_call_opts {
     pub _pad: c_int,
     pub status: cui_task_status,
@@ -1148,6 +1420,14 @@ pub struct cui_tool_call_opts {
     pub input: *const c_char,
     pub output: *const c_char,
     pub seconds: f32,
+}
+impl Default for cui_tool_call_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 #[repr(C)]
@@ -1159,19 +1439,35 @@ pub struct cui_plan_step {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_agent_plan_opts {
     pub _pad: c_int,
     pub title: *const c_char,
 }
+impl Default for cui_agent_plan_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_agent_status_opts {
     pub _pad: c_int,
     pub status: cui_task_status,
     pub seconds: f32,
     pub icon: *const c_char,
+}
+impl Default for cui_agent_status_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 #[repr(C)]
@@ -1183,13 +1479,21 @@ pub struct cui_source {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_response_actions_opts {
     pub _pad: c_int,
     pub copy_text: *const c_char,
     pub vote: *mut c_int,
     pub no_regenerate: bool,
     pub no_share: bool,
+}
+impl Default for cui_response_actions_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 #[repr(C)]
@@ -1225,7 +1529,7 @@ pub struct cui_model_picker_opts {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_composer_opts {
     pub _pad: c_int,
     pub placeholder: *const c_char,
@@ -1239,6 +1543,14 @@ pub struct cui_composer_opts {
     pub max_lines: c_int,
     pub width: cui_size,
 }
+impl Default for cui_composer_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -1249,12 +1561,20 @@ pub struct cui_viz_item {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_context_opts {
     pub _pad: c_int,
     pub parts: *const cui_viz_item,
     pub part_count: c_int,
     pub unit: *const c_char,
+}
+impl Default for cui_context_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 /* ==== Instruments: dot charts, event track, readouts (cui.h) ==== */
@@ -1276,7 +1596,7 @@ pub struct cui_dot_series {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_dot_chart_opts {
     pub _pad: c_int,
     pub width: cui_size,
@@ -1297,6 +1617,14 @@ pub struct cui_dot_chart_opts {
     pub annotations: *const cui_chart_annotation,
     pub annotation_count: c_int,
 }
+impl Default for cui_dot_chart_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
@@ -1308,7 +1636,7 @@ pub struct cui_dot_chart_result {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_event_track_opts {
     pub _pad: c_int,
     pub width: cui_size,
@@ -1320,6 +1648,14 @@ pub struct cui_event_track_opts {
     pub no_add: bool,
     pub no_remove: bool,
     pub no_axis: bool,
+}
+impl Default for cui_event_track_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 #[repr(C)]
@@ -1333,7 +1669,7 @@ pub struct cui_event_track_result {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_readout_opts {
     pub _pad: c_int,
     pub unit: *const c_char,
@@ -1343,6 +1679,14 @@ pub struct cui_readout_opts {
     pub accent: bool,
     pub align: cui_text_align,
     pub width: cui_size,
+}
+impl Default for cui_readout_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 #[repr(C)]
@@ -1437,13 +1781,21 @@ pub enum cui_file_dialog_kind {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_file_dialog_opts {
     pub kind: cui_file_dialog_kind,
     pub title: *const c_char,
     pub filter_name: *const c_char,
     pub filter: *const c_char,
     pub default_name: *const c_char,
+}
+impl Default for cui_file_dialog_opts {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 extern "C" {
@@ -1512,12 +1864,20 @@ extern "C" {
 pub type cui_file_list_fn = Option<extern "C" fn(user: *mut c_void, path: *const c_char, out: *mut cui_file_entry, cap: i32, names: *mut c_char, names_cap: usize, hidden: bool) -> i32>;
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct cui_file_entry {
     pub name: *const c_char,
     pub dir: bool,
     pub size: u64,
     pub modified: i64,
+}
+impl Default for cui_file_entry {
+    fn default() -> Self {
+        // SAFETY: a POD of integers, floats, bools and raw pointers:
+        // every bit pattern is valid, and the zeroed one means
+        // "every option off", as the derive gave on newer compilers
+        unsafe { core::mem::zeroed() }
+    }
 }
 
 pub type cui_gl_renderer = c_void;

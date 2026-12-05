@@ -684,9 +684,11 @@ def main():
         doc = doc_before(h.comments, pos, h.text)
         ffi.append("// " + (doc.splitlines()[0].strip()[:110] if doc else tname))
         ffi.append("#[repr(C)]")
-        has_array = any(re.search(r"\[\s*\w+\s*\]", f) for f in cfields)
-        ffi.append("#[derive(Clone, Copy, Debug" + ("" if has_array else ", Default") + ")]")
-        ffi.append(f"pub struct {tname} {{")
+        field_lines = []
+        # arrays and raw pointers have no `Default` impl at the crate's
+        # declared MSRV (1.81): [T; N] past 32 and `Default for *const T`
+        # are both newer, so those structs get a hand-written Default
+        needs_manual_default = any(re.search(r"\[\s*\w+\s*\]", f) for f in cfields)
         for cf in cfields:
             for f in expand_field(cf):
                 p = must_param(f, f"field of {tname}")
@@ -694,7 +696,7 @@ def main():
                 if ptr == "fnptr":
                     # `ret (*name)(params)` becomes a real Option<unsafe extern
                     # "C" fn(..)> so the struct keeps C's layout
-                    ffi.append(f"    pub {rust_field_name(fname)}: {param_rust_type(p)},")
+                    field_lines.append(f"    pub {rust_field_name(fname)}: {param_rust_type(p)},")
                     continue
                 if fname == "_":
                     fname = "_pad"
@@ -714,9 +716,18 @@ def main():
                     rt = param_rust_type(P(ctype, fname, ptr, ctext=p.ctext))
                 for d in arr:  # innermost dim first
                     rt = f"[{rt}; {d}]"
-                ffi.append(f"    pub {fname}: {rt},")
+                field_lines.append(f"    pub {fname}: {rt},")
+                if "*" in rt:
+                    # a raw-pointer field: std has no `Default for *const T`
+                    # at the crate's declared MSRV (1.81), so the derive
+                    # cannot carry Default for this struct
+                    needs_manual_default = True
+        # Default by hand when the derive cannot hold (arrays, raw pointers)
+        ffi.append("#[derive(Clone, Copy, Debug" + ("" if needs_manual_default else ", Default") + ")]")
+        ffi.append(f"pub struct {tname} {{")
+        ffi.extend(field_lines)
         ffi.append("}")
-        if has_array:
+        if needs_manual_default:
             # plain C data: every field is an integer, float, bool, char or a
             # raw pointer, so all-zero bits are a valid value
             ffi.append(f"impl Default for {tname} {{")

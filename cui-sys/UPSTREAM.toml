@@ -5,8 +5,9 @@
 # CUI_VERSION_STRING define inside the header) and compiles from there —
 # no network access, and crates.io-compatible.
 #
-# If cui-sys/c/ is missing, build.rs downloads the same assets from the
-# release and verifies them the same way (needs curl).
+# If cui-sys/c/ is missing the build fails; set CUI_SYS_ALLOW_FETCH=1 to let
+# build.rs download the same assets from the release and verify them the same
+# way (needs curl). The published crate always ships cui-sys/c/.
 #
 # `./vendor.sh --pin <tag>` moves the pin to another release: it downloads
 # that release's assets, checks the embedded version, computes the digests,

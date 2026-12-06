@@ -7,10 +7,12 @@
 //! `cc` crate — fully offline, and compatible with crates.io, whose
 //! guidelines forbid build scripts from touching the network.
 //!
-//! If `cui-sys/c/` is missing (or emptied), the same assets are downloaded
-//! from the pinned release into `OUT_DIR` and verified the same way.
-//! `cui-sys/c/` holding locally amalgamated sources (same version, different
-//! bytes — see `vendor.sh <checkout>`) is compiled with a warning.
+//! If `cui-sys/c/` is missing (or emptied), the build fails with
+//! instructions: this script does not touch the network on its own. Set
+//! `CUI_SYS_ALLOW_FETCH=1` to let it download the pinned release into
+//! `OUT_DIR` and verify it the same way (needs curl). `cui-sys/c/` holding
+//! locally amalgamated sources (same version, different bytes — see
+//! `vendor.sh <checkout>`) is compiled with a warning.
 
 use sha2::{Digest, Sha256};
 use std::env;
@@ -112,11 +114,20 @@ fn main() {
             }
         }
         local_cache
-    } else {
+    } else if fetch_allowed() {
         fetch_and_verify(&pin)
+    } else {
+        panic!(
+            "cui-sys/c/ holds no C sources to compile, and this build script does\n\
+             not touch the network on its own. Restore the offline cache while\n\
+             online ({}) — or set CUI_SYS_ALLOW_FETCH=1 to let the build\n\
+             download the pinned release instead.",
+            vendor("--fetch")
+        );
     };
 
-    let version = header_version(&fs::read_to_string(dir.join(HEADER)).unwrap());
+    let header_src = fs::read_to_string(dir.join(HEADER)).unwrap();
+    let version = header_version(&header_src);
     if !supported.contains(&version) {
         panic!(
             "this binding release declares support for CUI {supported:?}, but the sources \
@@ -129,6 +140,14 @@ fn main() {
     // channel; the safe crate turns it into `cui_ge_*` capability cfgs.
     println!("cargo:metadata=version={version}");
     println!("cargo:rustc-env=CUI_VERSION_STRING={version}");
+    // The major/minor come from the same header read: they used to be
+    // hand-written copies in cui-sys/src/lib.rs that a pin move left behind.
+    for name in ["CUI_VERSION_MAJOR", "CUI_VERSION_MINOR"] {
+        let part: i32 = header_define(&header_src, name)
+            .parse()
+            .unwrap_or_else(|_| panic!("{name} in cui.h is not a number"));
+        println!("cargo:rustc-env={name}={part}");
+    }
 
     let mut b = cc::Build::new();
     b.file(dir.join(SOURCE));
@@ -200,9 +219,19 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
 }
 
+/// Whether the build may download the pinned release when `cui-sys/c/` holds
+/// no sources. Off by default, so a build never touches the network unless it
+/// was asked to — crates.io's guidelines forbid build scripts from doing it,
+/// and the published package always carries `cui-sys/c/` anyway; only a git
+/// checkout that emptied the directory needs this.
+fn fetch_allowed() -> bool {
+    matches!(env::var("CUI_SYS_ALLOW_FETCH").as_deref(), Ok("1"))
+}
+
 /// Downloads the pinned release assets into `OUT_DIR`, verifies both SHA-256
 /// digests and the version embedded in the header, and returns the cache
-/// directory. The cache survives across builds; only `cargo clean` clears it.
+/// directory. The cache survives across builds; only `cargo clean` clears
+/// it. Called only with `CUI_SYS_ALLOW_FETCH=1` (see `fetch_allowed`).
 fn fetch_and_verify(pin: &Pin) -> PathBuf {
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
     let dir = out_dir.join(format!("cui-{}", pin.version));
@@ -278,10 +307,17 @@ fn hex_sha256(bytes: &[u8]) -> String {
     format!("{:x}", h.finalize())
 }
 
-fn header_version(header: &str) -> String {
+/// The string value of an integer-or-string `#define` in the header, e.g.
+/// `CUI_VERSION_STRING "1.4.0"` or `CUI_VERSION_MAJOR 1`.
+fn header_define(header: &str, name: &str) -> String {
+    let pat = format!("#define {name} ");
     header
         .lines()
-        .find_map(|l| l.strip_prefix("#define CUI_VERSION_STRING "))
+        .find_map(|l| l.strip_prefix(&pat))
         .map(|rest| rest.trim().trim_matches('"').to_string())
-        .unwrap_or_else(|| panic!("CUI_VERSION_STRING not found in the downloaded cui.h"))
+        .unwrap_or_else(|| panic!("{name} not found in cui.h"))
+}
+
+fn header_version(header: &str) -> String {
+    header_define(header, "CUI_VERSION_STRING")
 }

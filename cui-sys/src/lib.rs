@@ -8,10 +8,10 @@
 //! `include/cui/cui_app.h` one-to-one.
 //!
 //! C enums are mapped to `#[repr(u32)]` field-less enums (all values are
-//! non-negative). Opts structs keep their C layout, including the leading `_pad` (C: `int _;`) — the leading
-//! `int _;` padding field; a zeroed struct means "all defaults", exactly as
-//! in C.
-#![no_std]
+//! non-negative). Opts structs keep their C layout, including the leading
+//! `_pad` (C: `int _;`) padding field; a zeroed struct means "all defaults",
+//! exactly as in C.
+#![cfg_attr(not(test), no_std)]
 #![allow(non_camel_case_types, non_snake_case, non_upper_case_globals, clippy::missing_safety_doc)]
 
 use core::ffi::{c_char, c_int, c_void};
@@ -25,10 +25,26 @@ pub type cui_font = c_int;
 /// The upstream CUI version the compiled C code was generated from,
 /// e.g. `"1.4.0"`. Extracted from the release-asset header at build time,
 /// so it always describes the C code that was actually compiled. The
-/// digest-verified pin lives in `UPSTREAM.toml`.
-pub const CUI_VERSION_MAJOR: i32 = 1;
-pub const CUI_VERSION_MINOR: i32 = 4;
+/// digest-verified pin lives in `UPSTREAM.toml`. All three come out of one
+/// header read: `MAJOR`/`MINOR` used to be hand-written copies nothing
+/// checked, and a pin move would have left them behind silently.
+pub const CUI_VERSION_MAJOR: i32 = version_part(env!("CUI_VERSION_MAJOR"));
+pub const CUI_VERSION_MINOR: i32 = version_part(env!("CUI_VERSION_MINOR"));
 pub const CUI_VERSION_STRING: &str = env!("CUI_VERSION_STRING");
+
+/// Parses the digit string `build.rs` extracted from the header (const
+/// context: a non-digit fails the build here).
+const fn version_part(s: &str) -> i32 {
+    let b = s.as_bytes();
+    let mut n: i32 = 0;
+    let mut i = 0;
+    while i < b.len() {
+        assert!(b[i].is_ascii_digit(), "version part is not a number");
+        n = n * 10 + (b[i] - b'0') as i32;
+        i += 1;
+    }
+    n
+}
 
 /* ==== Basic types (cui.h) ==== */
 
@@ -1886,3 +1902,17 @@ pub type cui_gl_loader = Option<extern "C" fn(name: *const c_char) -> *mut c_voi
 
 mod gen;
 pub use gen::*;
+
+#[cfg(test)]
+mod version_tests {
+    use super::*;
+
+    /// MAJOR/MINOR ride in through separate rustc-env values; they must
+    /// agree with the string, so a half-moved pin shows up as a test failure
+    /// instead of a lying constant.
+    #[test]
+    fn major_and_minor_match_the_version_string() {
+        let want = format!("{}.{}.", CUI_VERSION_MAJOR, CUI_VERSION_MINOR);
+        assert!(CUI_VERSION_STRING.starts_with(&want), "{} vs {want}", CUI_VERSION_STRING);
+    }
+}

@@ -56,3 +56,5 @@ cui_carousel_begin
 cui_gradient_editor_ex
 cui_level_meter_ex
 cui_prop_vec_ex
+cui_virtual_list_begin
+cui_virtual_list_end

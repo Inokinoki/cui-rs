@@ -4105,8 +4105,8 @@ extern "C" {
     pub fn cui_path_has_extension(path: *const c_char, accept: *const c_char) -> bool;
     pub fn cui_pipeline_ex(ui: *mut cui_ctx, id: *const c_char, stages: *const *const c_char, stage_count: i32, jobs: *const cui_pipeline_job, job_count: i32, opts: *const cui_pipeline_opts) -> cui_pipeline_result;
     pub fn cui_popover_begin(ui: *mut cui_ctx, id: *const c_char, opts: *const cui_popover_opts) -> bool;
-    pub fn cui_popover_close(ui: *mut cui_ctx, id: *const c_char);
     pub fn cui_popover_end(ui: *mut cui_ctx, );
+    pub fn cui_popover_close(ui: *mut cui_ctx, id: *const c_char);
     pub fn cui_popover_is_open(ui: *mut cui_ctx, id: *const c_char) -> bool;
     pub fn cui_popover_open(ui: *mut cui_ctx, id: *const c_char);
     pub fn cui_popover_toggle(ui: *mut cui_ctx, id: *const c_char);
@@ -4221,8 +4221,8 @@ extern "C" {
     pub fn cui_toc_anchor(ui: *mut cui_ctx, anchor: *const c_char);
     pub fn cui_toggle_group_ex(ui: *mut cui_ctx, id: *const c_char, labels: *const *const c_char, count: i32, values: *mut bool, opts: *const cui_toggle_group_opts) -> bool;
     pub fn cui_toolbar_begin(ui: *mut cui_ctx, id: *const c_char, opts: *const cui_toolbar_opts);
-    pub fn cui_toolbar_button_ex(ui: *mut cui_ctx, icon: *const c_char, opts: *const cui_tool_opts) -> bool;
     pub fn cui_toolbar_end(ui: *mut cui_ctx, );
+    pub fn cui_toolbar_button_ex(ui: *mut cui_ctx, icon: *const c_char, opts: *const cui_tool_opts) -> bool;
     pub fn cui_toolbar_separator(ui: *mut cui_ctx, );
     // pushes the following items to the right
     pub fn cui_toolbar_spacer(ui: *mut cui_ctx, );
@@ -4231,11 +4231,11 @@ extern "C" {
     pub fn cui_trace_sort(spans: *mut cui_trace_span, count: i32);
     pub fn cui_trace_view_ex(ui: *mut cui_ctx, id: *const c_char, tracks: *mut cui_trace_track, track_count: i32, spans: *const cui_trace_span, span_count: i32, view: *mut cui_trace_view, selected: *mut i32, opts: *const cui_trace_opts) -> cui_trace_result;
     pub fn cui_tree_begin(ui: *mut cui_ctx, label: *const c_char, open: *mut bool, opts: *const cui_tree_opts) -> bool;
+    pub fn cui_tree_end(ui: *mut cui_ctx, );
     // Tree cell: indentation, a disclosure chevron and a label, for tree tables
     pub fn cui_tree_cell(ui: *mut cui_ctx, label: *const c_char, depth: i32, has_children: bool, open: *mut bool, icon: *const c_char) -> bool;
     // the node created by the last cui_tree_begin was clicked
     pub fn cui_tree_clicked(ui: *mut cui_ctx, ) -> bool;
-    pub fn cui_tree_end(ui: *mut cui_ctx, );
     pub fn cui_treemap_ex(ui: *mut cui_ctx, id: *const c_char, items: *const cui_viz_item, count: i32, opts: *const cui_treemap_opts) -> i32;
     // Sorts every sibling list (stable) by cmp, relinking the nodes. Returns
     pub fn cui_tree_sort(nodes: *mut cui_tree_node, node_count: i32, root: i32, cmp: Option<unsafe extern "C" fn(*mut c_void, i32, i32) -> i32>, user: *mut c_void) -> i32;

@@ -168,11 +168,11 @@ pub fn page_buttons(ui: &mut Ui, g: &mut Gallery) {
     section(ui, "Groups, copy and hold to confirm", Some("Hold the button until it fills to confirm a destructive action."));
     ui.card(&Card::default(), |ui| {
         ui.row(&Row { gap: 12., wrap: true, ..Default::default() }, |ui| {
-            ui.button_group_begin();
-            ui.button_with("Bold##group", &Button { icon: Some(cui::ICON_BOLD), ..Default::default() });
-            ui.button_with("Italic##group", &Button { icon: Some(cui::ICON_ITALIC), ..Default::default() });
-            ui.button_with("Underline##group", &Button { icon: Some(cui::ICON_UNDERLINE), ..Default::default() });
-            ui.button_group_end();
+            ui.button_group(|ui| {
+                ui.button_with("Bold##group", &Button { icon: Some(cui::ICON_BOLD), ..Default::default() });
+                ui.button_with("Italic##group", &Button { icon: Some(cui::ICON_ITALIC), ..Default::default() });
+                ui.button_with("Underline##group", &Button { icon: Some(cui::ICON_UNDERLINE), ..Default::default() });
+            });
             ui.row(
                 &Row {
                     gap: 6.,
@@ -189,7 +189,8 @@ pub fn page_buttons(ui: &mut Ui, g: &mut Gallery) {
                 },
             );
             let hold = cui_sys::cui_hold_opts { icon: s(ui, cui::ICON_TRASH_2), ..Default::default() };
-            if ui.hold_button("Hold to delete", &hold) {
+            // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
+            if unsafe { ui.hold_button("Hold to delete", &hold) } {
                 ui.toast_with("Deleted", &Toast { tone: Tone::Danger, ..Default::default() });
             }
         });
@@ -250,7 +251,8 @@ pub fn page_inputs(ui: &mut Ui, g: &mut Gallery) {
     section(ui, "Tags, codes and password strength", None);
     ui.card(&Card { gap: 16., ..Default::default() }, |ui| {
         let tags = cui_sys::cui_tag_opts { label: s(ui, "Topics"), placeholder: s(ui, "Add a topic"), ..Default::default() };
-        ui.tag_input("tags", &mut g.tags, &tags);
+        // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
+        unsafe { ui.tag_input("tags", &mut g.tags, &tags) };
         ui.column(&Column { gap: 8., ..Default::default() }, |ui| {
             ui.label("Verification code");
             if ui.otp_input("otp", &mut g.otp, 6) {
@@ -283,7 +285,8 @@ pub fn page_inputs(ui: &mut Ui, g: &mut Gallery) {
             );
             let date_o = cui_sys::cui_date_opts { label: s(ui, "Due date"), ..Default::default() };
             let mut date = g.date.to_ffi();
-            if ui.date_picker("due", &mut date, &date_o) {
+            // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
+            if unsafe { ui.date_picker("due", &mut date, &date_o) } {
                 g.date = Date { year: date.year, month: date.month, day: date.day };
             }
             ui.number_with("qty", &mut g.quantity, 0., 99., &Number { label: Some("Seats"), width: Size::FILL, ..Default::default() });
@@ -344,7 +347,8 @@ pub fn page_selection(ui: &mut Ui, g: &mut Gallery) {
             badge: core::ptr::null(),
         },
     ];
-    ui.radio_cards("places", &places, &mut g.plan_card, &cui_sys::cui_radio_cards_opts::default());
+    // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
+    unsafe { ui.radio_cards("places", &places, &mut g.plan_card, &cui_sys::cui_radio_cards_opts::default()) };
     section(ui, "Sliders", Some("Drag past either end: the track stretches like rubber."));
     ui.card(&Card { gap: 20., ..Default::default() }, |ui| {
         ui.slider_with("Volume", &mut g.volume, 0., 100., &Slider { show_value: true, ..Default::default() });
@@ -446,17 +450,20 @@ pub fn page_overlays(ui: &mut Ui, g: &mut Gallery) {
             if ui.button_with("Filters", &Button { icon: Some(cui::ICON_FILTER), ..Default::default() }) {
                 ui.popover_toggle("filters");
             }
-            if ui.popover_begin("filters", &cui_sys::cui_popover_opts { width: 280., ..Default::default() }) {
+            // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
+            unsafe {
+                ui.popover("filters", &cui_sys::cui_popover_opts { width: 280., ..Default::default() }, |ui| {
                 ui.label("Filter results");
                 ui.checkbox("Only active", &mut g.newsletter);
                 ui.checkbox("Include archived", &mut g.marketing);
                 ui.slider_with("Minimum score", &mut g.brightness, 0., 100., &Slider { show_value: true, ..Default::default() });
-                ui.row(&Row { gap: 8., justify: Justify::End, ..Default::default() }, |ui| {
-                    if ui.button_with("Apply", &Button { variant: ButtonVariant::Primary, size: ControlSize::Sm, ..Default::default() }) {
-                        ui.popover_close("filters");
-                    }
-                });
-                ui.popover_end();
+                    ui.row(&Row { gap: 8., justify: Justify::End, ..Default::default() }, |ui| {
+                        if ui.button_with("Apply", &Button { variant: ButtonVariant::Primary, size: ControlSize::Sm, ..Default::default() }) {
+                            ui.popover_close("filters");
+                        }
+                    });
+                },
+            );
             }
         });
         ui.card(
@@ -508,12 +515,15 @@ pub fn page_overlays(ui: &mut Ui, g: &mut Gallery) {
 pub fn page_feedback(ui: &mut Ui, _g: &mut Gallery) {
     section(ui, "Alerts", Some("Color only when something succeeded, needs attention or failed."));
     ui.column(&Column { gap: 10., ..Default::default() }, |ui| {
-        ui.alert("A new version is available", &cui_sys::cui_alert_opts { description: s(ui, "Restart to update to 1.1."), ..Default::default() });
-        ui.alert(
+        // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
+        unsafe { ui.alert("A new version is available", &cui_sys::cui_alert_opts { description: s(ui, "Restart to update to 1.1."), ..Default::default() }) };
+        // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
+        unsafe { ui.alert(
             "Payment received",
             &cui_sys::cui_alert_opts { description: s(ui, "Your invoice was paid on November 5."), tone: Tone::Success as i32, ..Default::default() },
-        );
-        ui.alert(
+        ) };
+        // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
+        unsafe { ui.alert(
             "Storage almost full",
             &cui_sys::cui_alert_opts {
                 description: s(ui, "You have used 92% of your plan."),
@@ -521,15 +531,16 @@ pub fn page_feedback(ui: &mut Ui, _g: &mut Gallery) {
                 dismissible: true,
                 ..Default::default()
             },
-        );
-        ui.alert(
+        ) };
+        // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
+        unsafe { ui.alert(
             "Build failed",
             &cui_sys::cui_alert_opts {
                 description: s(ui, "Missing symbol cui_frame in main.c line 42."),
                 tone: Tone::Danger as i32,
                 ..Default::default()
             },
-        );
+        ) };
     });
     ui.box_(&BoxOpts { dir: Dir::Grid, columns: 2, min_column_width: 260., gap: 16., ..Default::default() }, |ui| {
         ui.card(&Card { gap: 18., ..Default::default() }, |ui| {
@@ -546,15 +557,21 @@ pub fn page_feedback(ui: &mut Ui, _g: &mut Gallery) {
         ui.card(&Card { gap: 14., ..Default::default() }, |ui| {
             ui.heading("Loading", 4);
             ui.row(&Row { gap: 12., wrap: true, ..Default::default() }, |ui| {
-                ui.skeleton(Size::px(40.).to_ffi(), 40.);
+                // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
+                unsafe { ui.skeleton(Size::px(40.).to_ffi(), 40.) };
                 ui.column(&Column { gap: 8., width: Size::FILL, ..Default::default() }, |ui| {
-                    ui.skeleton(Size::pct(70.).to_ffi(), 12.);
-                    ui.skeleton(Size::pct(45.).to_ffi(), 12.);
+                    // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
+                    unsafe { ui.skeleton(Size::pct(70.).to_ffi(), 12.) };
+                    // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
+                    unsafe { ui.skeleton(Size::pct(45.).to_ffi(), 12.) };
                 });
             });
-            ui.skeleton(Size::FILL.to_ffi(), 88.);
-            ui.skeleton(Size::pct(90.).to_ffi(), 12.);
-            ui.skeleton(Size::pct(60.).to_ffi(), 12.);
+            // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
+            unsafe { ui.skeleton(Size::FILL.to_ffi(), 88.) };
+            // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
+            unsafe { ui.skeleton(Size::pct(90.).to_ffi(), 12.) };
+            // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
+            unsafe { ui.skeleton(Size::pct(60.).to_ffi(), 12.) };
         });
     });
     ui.box_(&BoxOpts { dir: Dir::Grid, columns: 2, min_column_width: 260., gap: 16., ..Default::default() }, |ui| {
@@ -692,30 +709,32 @@ pub fn page_data(ui: &mut Ui, g: &mut Gallery) {
         ui.column(&Column { gap: 12., ..Default::default() }, |ui| {
             section(ui, "Tree view", None);
             ui.card(&Card { pad: 10., gap: 1., ..Default::default() }, |ui| {
-                if ui.tree_begin("src", &mut g.tree_src, &cui_sys::cui_tree_opts::default()) {
-                    if ui.tree_begin("components", &mut g.tree_ui, &cui_sys::cui_tree_opts::default()) {
-                        let files = ["button.c", "dialog.c", "slider.c", "table.c"];
-                        for (i, file) in files.iter().enumerate() {
-                            let mut open = false;
-                            let o = cui_sys::cui_tree_opts { leaf: true, selected: g.selected_file == i, ..Default::default() };
-                            ui.tree_begin(*file, &mut open, &o);
-                            if ui.tree_clicked() {
-                                g.selected_file = i;
+                // SAFETY: the strings are 'static or frame-arena and the buffers outlive the
+                // call; the closures below inherit this block's unsafety. See the crate
+                // docs on the generated layer.
+                unsafe {
+                    ui.tree("src", &mut g.tree_src, &cui_sys::cui_tree_opts::default(), |ui| {
+                        ui.tree("components", &mut g.tree_ui, &cui_sys::cui_tree_opts::default(), |ui| {
+                            let files = ["button.c", "dialog.c", "slider.c", "table.c"];
+                            for (i, file) in files.iter().enumerate() {
+                                let mut open = false;
+                                let o = cui_sys::cui_tree_opts { leaf: true, selected: g.selected_file == i, ..Default::default() };
+                                // a leaf's header only: the empty body never runs (open is false)
+                                ui.tree(*file, &mut open, &o, |_ui| {});
+                                if ui.tree_clicked() {
+                                    g.selected_file = i;
+                                }
                             }
-                            ui.tree_end();
-                        }
-                        ui.tree_end();
-                    }
-                    if ui.tree_begin("assets", &mut g.tree_assets, &cui_sys::cui_tree_opts::default()) {
+                        });
+                        ui.tree("assets", &mut g.tree_assets, &cui_sys::cui_tree_opts::default(), |ui| {
+                            let mut open = false;
+                            let o = cui_sys::cui_tree_opts { leaf: true, icon: s(ui, cui::ICON_IMAGE), ..Default::default() };
+                            ui.tree("logo.png", &mut open, &o, |_ui| {});
+                        });
                         let mut open = false;
-                        let o = cui_sys::cui_tree_opts { leaf: true, icon: s(ui, cui::ICON_IMAGE), ..Default::default() };
-                        ui.tree_begin("logo.png", &mut open, &o);
-                        ui.tree_end();
-                    }
-                    let mut open = false;
-                    let o = cui_sys::cui_tree_opts { leaf: true, ..Default::default() };
-                    ui.tree_begin("main.c", &mut open, &o);
-                    ui.tree_end();
+                        let o = cui_sys::cui_tree_opts { leaf: true, ..Default::default() };
+                        ui.tree("main.c", &mut open, &o, |_ui| {});
+                    });
                 }
             });
         });
@@ -744,11 +763,11 @@ pub fn page_data(ui: &mut Ui, g: &mut Gallery) {
         let labels = ["Docs", "Video", "Docs", "Release", "Blog"];
         ui.reorder_begin("tasks", &mut g.task_order);
         for i in 0..5 {
-            ui.reorder_item_begin(i);
-            let t = g.task_order[i as usize] as usize;
-            ui.text_with(tasks[t], &Text { nowrap: true, width: Size::FILL, ..Default::default() });
-            ui.badge_with(labels[t], &Badge { tone: tones[t], ..Default::default() });
-            ui.reorder_item_end();
+            ui.reorder_item(i, |ui| {
+                let t = g.task_order[i as usize] as usize;
+                ui.text_with(tasks[t], &Text { nowrap: true, width: Size::FILL, ..Default::default() });
+                ui.badge_with(labels[t], &Badge { tone: tones[t], ..Default::default() });
+            });
         }
         if ui.reorder_end() {
             ui.toast("Order saved");
@@ -756,38 +775,34 @@ pub fn page_data(ui: &mut Ui, g: &mut Gallery) {
     });
     section(ui, "Accordion", None);
     ui.card(&Card { pad_y: 4., gap: 0., ..Default::default() }, |ui| {
-        if ui.accordion_begin("Is it really dependency free?", &mut g.acc[0]) {
+        ui.accordion("Is it really dependency free?", &mut g.acc[0], |ui| {
             ui.secondary("Yes. The core is plain C99. Windows uses Win32, macOS uses Cocoa and Linux uses X11. Fonts and icons are embedded.");
-            ui.accordion_end();
-        }
-        if ui.accordion_begin("Can I use my own renderer?", &mut g.acc[1]) {
+        });
+        ui.accordion("Can I use my own renderer?", &mut g.acc[1], |ui| {
             ui.secondary("CUI outputs vertices and draw commands. Port the 60 line shader to Vulkan, Metal or Direct3D and you are done.");
-            ui.accordion_end();
-        }
-        if ui.accordion_begin("Does it respect reduced motion?", &mut g.acc[2]) {
+        });
+        ui.accordion("Does it respect reduced motion?", &mut g.acc[2], |ui| {
             ui.secondary("Every animation has a reduced motion path that keeps the final state and feedback.");
-            ui.accordion_end();
-        }
+        });
     });
     section(ui, "Virtual list", Some("Ten thousand rows. Only the visible ones are built."));
     ui.card(&Card { pad: 6., ..Default::default() }, |ui| {
-        let (mut first, mut last) = (0, 0);
-        ui.virtual_list_begin("big", 10000, 36., Size::px(220.).to_ffi(), &mut first, &mut last);
-        for i in first..last {
-            let h = (i as u32).wrapping_add(1).wrapping_mul(2654435761);
-            let amount = format!("${}.{:02}", 40 + (h >> 8) % 2400, (h >> 4) % 100);
-            ui.row(&Row { height: Size::px(36.), pad_x: 12., gap: 12., ..Default::default() }, |ui| {
-                ui.icon(cui::ICON_FILE_TEXT, 16., Color::TEXT_MUTED);
-                ui.text_with(format!("Invoice 2026-{:05}", 10000 - i), &Text { nowrap: true, width: Size::FILL, tabular: true, ..Default::default() });
-                ui.text_with(amount, &Text { size: 13., tabular: true, nowrap: true, ..Default::default() });
-                let due = (h >> 20) % 5 == 0; // % instead of is_multiple_of: keeps the package at rust-version 1.81
-                ui.text_with(
-                    if due { "Due" } else { "Paid" },
-                    &Text { size: 12., color: Color::TEXT_MUTED, nowrap: true, width: Size::px(32.), ..Default::default() },
-                );
-            });
-        }
-        ui.virtual_list_end();
+        ui.virtual_list("big", 10000, 36., Size::px(220.), |ui, first, last| {
+            for i in first..last {
+                let h = (i as u32).wrapping_add(1).wrapping_mul(2654435761);
+                let amount = format!("${}.{:02}", 40 + (h >> 8) % 2400, (h >> 4) % 100);
+                ui.row(&Row { height: Size::px(36.), pad_x: 12., gap: 12., ..Default::default() }, |ui| {
+                    ui.icon(cui::ICON_FILE_TEXT, 16., Color::TEXT_MUTED);
+                    ui.text_with(format!("Invoice 2026-{:05}", 10000 - i), &Text { nowrap: true, width: Size::FILL, tabular: true, ..Default::default() });
+                    ui.text_with(amount, &Text { size: 13., tabular: true, nowrap: true, ..Default::default() });
+                    let due = (h >> 20) % 5 == 0; // % instead of is_multiple_of: keeps the package at rust-version 1.81
+                    ui.text_with(
+                        if due { "Due" } else { "Paid" },
+                        &Text { size: 12., color: Color::TEXT_MUTED, nowrap: true, width: Size::px(32.), ..Default::default() },
+                    );
+                });
+            }
+        });
     });
 }
 

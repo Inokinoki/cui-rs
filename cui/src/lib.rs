@@ -64,7 +64,23 @@
 //! memory that stays valid for as long as C reads it — through the call at
 //! least, and for the widgets above through the draw. The binding checks
 //! what it can (string contents, printf formats, slice lengths); a raw
-//! pointer it did not allocate is the caller's.
+//! pointer it did not allocate is the caller's, which is why the generated
+//! methods that hand C such a type are `unsafe fn` with a `# Safety`
+//! contract: a safe signature would let a pointer to a dropped local
+//! compile with no `unsafe` anywhere, and the crash would be reachable
+//! from safe code. The checked option structs of this crate (the `*_with`
+//! methods) are the safe path; [`Ui::cstr`](crate::Ui::cstr) hands out
+//! frame-lived strings for the raw ones. A garbage pointer through the raw
+//! layer no longer compiles — this is the regression test (it failed with a
+//! segfault when the wrappers were safe):
+//!
+//! ```compile_fail
+//! # use cui::cui_sys as ffi;
+//! # fn f(ui: &mut cui::Ui) {
+//! let opts = ffi::cui_bar_list_opts { format: 0x1usize as *const core::ffi::c_char, ..Default::default() };
+//! ui.bar_list("b", &[], &opts);
+//! # }
+//! ```
 //!
 //! A `format` field of a raw `opts` struct is a printf format, which C
 //! hands to `vsnprintf` with one `double`: `%%` and one float conversion
@@ -1015,9 +1031,20 @@ impl<'a> Ui<'a> {
         let idp = self.arena.cstr(id);
         // The input limit is the buffer CUI may write: `max_bytes` bytes
         // when set, otherwise the string's own capacity (a fresh one gets
-        // 63 bytes).
+        // 63 bytes). A limit at or below the current text leaves C's
+        // `cap - 1 - len` at or below zero: it would refuse every edit and
+        // truncate the text on undo — a field that silently freezes.
+        // (Before `begin_c_string`, `len` is still the text's length; after
+        // it, `len` is the whole buffer.)
+        assert!(
+            max_bytes == 0 || max_bytes > value.len(),
+            "Input::max_bytes ({max_bytes}) leaves no room for the field's current \
+             text ({} bytes): CUI would refuse every edit; size the limit above the \
+             text (the terminating NUL included)",
+            value.len()
+        );
         begin_c_string(value, if max_bytes == 0 { 63 } else { max_bytes });
-        let cap = if max_bytes == 0 { value.capacity() } else { max_bytes.min(value.capacity()) };
+        let cap = if max_bytes == 0 { value.capacity() } else { max_bytes };
         let flags = unsafe { f(self.ctx, idp, value.as_mut_ptr() as *mut c_char, cap, opts) };
         sync_c_string(value);
         InputFlags::from_bits(flags)
@@ -1321,15 +1348,39 @@ impl<'a> Ui<'a> {
 
     /// Pushes a string id scope, so widgets made in a loop get distinct ids
     /// (C's `cui_push_id`). The returned guard pops the scope when dropped.
+    ///
+    /// The guard only ties the pop to a drop, not to lexical nesting: ids
+    /// pop in *drop* order, so holding two guards and dropping the outer
+    /// one first (or dropping one after an explicit [`Ui::pop_id`]) pops
+    /// the wrong scope. When the scope can be a closure, prefer
+    /// [`Ui::id_scope`], which cannot get this wrong.
     pub fn push_id(&mut self, s: impl AsRef<str>) -> PopId<'a> {
         unsafe { ffi::cui_push_id(self.ctx, self.cs(&s)) };
         PopId { ctx: self.ctx, _frame: PhantomData }
     }
 
-    /// Pushes an integer id scope (C's `cui_push_id_int`), e.g. a loop index.
+    /// Pushes an integer id scope (C's `cui_push_id_int`), e.g. a loop
+    /// index. The same drop-order caveat as [`Ui::push_id`] applies; prefer
+    /// [`Ui::id_scope_int`] where a closure fits.
     pub fn push_id_int(&mut self, value: i32) -> PopId<'a> {
         unsafe { ffi::cui_push_id_int(self.ctx, value) };
         PopId { ctx: self.ctx, _frame: PhantomData }
+    }
+
+    /// Runs `f` inside a string id scope, popping it afterwards — even when
+    /// `f` panics (C's `cui_id_scope` macro). The closure form of
+    /// [`Ui::push_id`]: the pop cannot land on the wrong scope.
+    pub fn id_scope(&mut self, s: impl AsRef<str>, f: impl FnOnce(&mut Ui<'a>)) {
+        unsafe { ffi::cui_push_id(self.ctx, self.cs(&s)) };
+        self.scope(ffi::cui_pop_id, f);
+    }
+
+    /// Runs `f` inside an integer id scope, popping it afterwards — even
+    /// when `f` panics (C's `cui_id_scope` around `cui_push_id_int`). The
+    /// closure form of [`Ui::push_id_int`].
+    pub fn id_scope_int(&mut self, value: i32, f: impl FnOnce(&mut Ui<'a>)) {
+        unsafe { ffi::cui_push_id_int(self.ctx, value) };
+        self.scope(ffi::cui_pop_id, f);
     }
 
     /// Pops an id scope explicitly (normally the [`PopId`] guard does it).
@@ -1360,10 +1411,20 @@ impl<'a> Ui<'a> {
     }
 
     /// Disables every widget built while the returned guard is alive
-    /// (C's `cui_push_disabled`).
+    /// (C's `cui_push_disabled`). The same drop-order caveat as
+    /// [`Ui::push_id`] applies; prefer [`Ui::disabled_scope`] where a
+    /// closure fits.
     pub fn disabled(&mut self, disabled: bool) -> PopDisabled<'a> {
         unsafe { ffi::cui_push_disabled(self.ctx, disabled) };
         PopDisabled { ctx: self.ctx, _frame: PhantomData }
+    }
+
+    /// Builds widgets inside `f` with the disabled flag pushed, restoring
+    /// the stack afterwards — even when `f` panics (C's
+    /// `cui_disabled_scope`).
+    pub fn disabled_scope(&mut self, disabled: bool, f: impl FnOnce(&mut Ui<'a>)) {
+        unsafe { ffi::cui_push_disabled(self.ctx, disabled) };
+        self.scope(ffi::cui_pop_disabled, f);
     }
 
     // ---------------------------------------------------------------- input
@@ -1911,14 +1972,16 @@ mod soundness_regressions {
         frame(|ui| {
             let mut stops = [ffi::cui_gradient_stop::default(); 2];
             let mut count = 2;
-            ui.gradient_editor("g", &mut stops, &mut count, &Default::default());
+            // SAFETY: the opts' pointer fields are all null; `count` matches the slice.
+            unsafe { ui.gradient_editor("g", &mut stops, &mut count, &Default::default()) };
         });
         // C reads `count` stops before it ever looks at the capacity: this
         // read past the slice
         let mut count = 5;
         assert!(panics_before_cui(|ui| {
             let mut stops = [ffi::cui_gradient_stop::default(); 2];
-            let _ = ui.gradient_editor("g", &mut stops, &mut count, &Default::default());
+            // SAFETY: as above (the point is the count assert, before any call).
+            let _ = unsafe { ui.gradient_editor("g", &mut stops, &mut count, &Default::default()) };
         }));
     }
 
@@ -1927,11 +1990,13 @@ mod soundness_regressions {
         // prop_vec: C clamps the count up to at least one and reads the
         // first entry — an empty slice's pointer is dangling
         assert!(panics_before_cui(|ui| {
-            let _ = ui.prop_vec("v", &mut [], 0, &Default::default());
+            // SAFETY: the point is the slice assert, before any call.
+            let _ = unsafe { ui.prop_vec("v", &mut [], 0, &Default::default()) };
         }));
         // level_meter: the empty slice goes to C as NULL, its silence path
         frame(|ui| {
-            let _ = ui.prop_vec("v", &mut [0.; 4], 2, &Default::default());
+            // SAFETY: the opts' pointer fields are all null; lengths match the counts.
+            let _ = unsafe { ui.prop_vec("v", &mut [0.; 4], 2, &Default::default()) };
             let _ = ui.level_meter("m", &[], 0, &Default::default());
             let _ = ui.level_meter("m", &[], 4, &Default::default());
             let _ = ui.level_meter("m", &[0.; 2], 2, &Default::default());
@@ -2013,23 +2078,29 @@ mod soundness_regressions {
         // before the call: a %s reads a pointer that was never passed
         assert!(panics_before_cui(|ui| {
             let o = ffi::cui_prop_opts { format: c"%s".as_ptr(), ..Default::default() };
-            let _ = ui.prop_float("p", &mut v, &o);
+            // SAFETY: the point is the format check, before any call; the %s
+            // pointer itself is valid for the read of it.
+            let _ = unsafe { ui.prop_float("p", &mut v, &o) };
         }));
         assert!(panics_before_cui(|ui| {
             let o = ffi::cui_histogram_opts { format: c"%s".as_ptr(), ..Default::default() };
-            let _ = ui.histogram_slider("h", &[1., 2.], &mut lo, &mut hi, 0., 1., &o);
+            // SAFETY: as above.
+            let _ = unsafe { ui.histogram_slider("h", &[1., 2.], &mut lo, &mut hi, 0., 1., &o) };
         }));
         // count_format gets two ints: a float conversion reads a slot C
         // never filled
         assert!(panics_before_cui(|ui| {
             let o = ffi::cui_tour_opts { count_format: c"%f".as_ptr(), ..Default::default() };
-            let _ = ui.tour("t", &[ffi::cui_tour_step::default(); 2], &mut 0, &o);
+            // SAFETY: as above.
+            let _ = unsafe { ui.tour("t", &[ffi::cui_tour_step::default(); 2], &mut 0, &o) };
         }));
         frame(|ui| {
             let o = ffi::cui_tour_opts { count_format: c"%d of %d".as_ptr(), ..Default::default() };
-            let _ = ui.tour("t", &[ffi::cui_tour_step::default(); 2], &mut 0, &o);
+            // SAFETY: a valid two-int format over default (pointer-free) steps.
+            let _ = unsafe { ui.tour("t", &[ffi::cui_tour_step::default(); 2], &mut 0, &o) };
             // null format fields are the option turned off
-            let _ = ui.prop_float("p", &mut v, &Default::default());
+            // SAFETY: the opts' pointer fields are all null.
+            let _ = unsafe { ui.prop_float("p", &mut v, &Default::default()) };
         });
     }
 }

@@ -16,8 +16,21 @@
 
 use core::ffi::{c_char, c_int, c_void};
 
-pub type cui_ctx = core::ffi::c_void;
-pub type cui_app = core::ffi::c_void;
+/// The opaque CUI context (C's `typedef struct cui_ctx cui_ctx`). Only
+/// ever handled through pointers; distinct from `cui_app` so the two
+/// cannot be mixed up at a call.
+#[repr(C)]
+pub struct cui_ctx {
+    _opaque: [u8; 0],
+}
+
+/// The opaque CUI app (C's `typedef struct cui_app cui_app`); like
+/// `cui_ctx`, only ever handled through pointers.
+#[repr(C)]
+pub struct cui_app {
+    _opaque: [u8; 0],
+}
+
 pub type cui_id = u32;
 pub type cui_texture = usize;
 pub type cui_font = c_int;

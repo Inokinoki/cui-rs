@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+Changed:
+
+- **`cui_ctx` and `cui_app` are distinct opaque types, not `c_void`
+  aliases** (**API change**). They were `pub type … = core::ffi::c_void`,
+  so a context pointer could be passed where the app was expected (and
+  vice versa) with no cast and no diagnostic; they are zero-sized
+  `#[repr(C)]` structs now (the header's own
+  `typedef struct cui_ctx cui_ctx;`, mirrored). Code that only passes the
+  pointers through — the normal use — is unaffected; an assignment that
+  relied on the two naming the same `c_void` needs an explicit `as`
+  cast. `cui_gl_renderer` / `cui_sw_renderer` keep their `c_void`
+  spellings (the generated declarations name them as `c_void`).
+
 0.1.3 shipped a batch of generated declarations that no caller could use
 correctly. All of them came from `scripts/gen_ffi.py`, and none could be
 seen by the tests (`tests/link.rs` took its parameter types from the Rust

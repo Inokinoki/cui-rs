@@ -140,6 +140,27 @@ impl<'a> crate::Ui<'a> {
         unsafe { ffi::cui_split_next(self.ctx) }
     }
 
+    /// A virtualized list: only the visible rows are built (C's
+    /// `cui_virtual_list` scope). The closure receives the visible row
+    /// range `first..last` that CUI computes in the begin call — the range
+    /// is the macro's `int *first, int *last` outputs, not inputs — and is
+    /// ended even when it panics.
+    pub fn virtual_list(
+        &mut self,
+        id: impl AsRef<str>,
+        count: i32,
+        row_height: f32,
+        height: Size,
+        f: impl FnOnce(&mut Ui<'a>, i32, i32),
+    ) {
+        let mut first = 0i32;
+        let mut last = 0i32;
+        unsafe {
+            ffi::cui_virtual_list_begin(self.ctx, self.cs(&id), count, row_height, size_to_ffi(height), &mut first, &mut last)
+        };
+        self.scope(ffi::cui_virtual_list_end, |ui| f(ui, first, last));
+    }
+
     // -------------------------------------------------------------- overlays
 
     /// A side drawer (C's `cui_sheet` scope). Drawn while `open` is true;
@@ -530,9 +551,24 @@ pub struct PathBarResult {
 // ---- hand-bound second-wave functions (complex signatures) ----
 
 impl<'a> Ui<'a> {
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `commits`, `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// Blame view (C's `cui_blame`). `lines` are the source lines,
     /// `line_commit[i]` the commit index for each line (-1 none).
-    pub fn blame(
+    ///
+    /// C caches the block-comment state per id and treats a same-pointer,
+    /// same-length `lines` as unchanged. Frame-arena strings reuse their
+    /// addresses across frames, so an edit that keeps every line's length
+    /// may not re-run it (an upstream limitation its own static-buffer
+    /// callers share); copy edited lines into storage you own if exact
+    /// comment highlighting across edits matters.
+    pub unsafe fn blame(
         &mut self,
         id: impl AsRef<str>,
         lines: &[&str],
@@ -675,12 +711,20 @@ impl<'a> Ui<'a> {
         ok
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// The code editor (C's `cui_code_editor`): syntax highlighting, a find
     /// bar ([`Ui::code_editor_find`](crate::Ui::code_editor_find)), keyboard
     /// editing. Edits `value` in place. The input limit is `value`'s buffer:
     /// size it with `String::with_capacity` (an edit that does not fit comes
     /// back in `refused`, as in C).
-    pub fn code_editor(
+    pub unsafe fn code_editor(
         &mut self,
         id: impl AsRef<str>,
         value: &mut String,
@@ -707,12 +751,20 @@ impl<'a> Ui<'a> {
         n
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// A path bar (C's `cui_path_bar`): breadcrumb segments where middle
     /// ones that do not fit collapse into a "..." menu. `segments` leads to
     /// the current place, the last one being it; an empty slice shows an
     /// empty bar. With `opts.menus`, a separator's chevron opens a menu you
     /// fill through C's `cui_path_bar_menu_begin`.
-    pub fn path_bar(&mut self, id: impl AsRef<str>, segments: &[&str], o: &ffi::cui_path_bar_opts) -> PathBarResult {
+    pub unsafe fn path_bar(&mut self, id: impl AsRef<str>, segments: &[&str], o: &ffi::cui_path_bar_opts) -> PathBarResult {
         let segs = cstr_array(self.arena, segments);
         let r = unsafe {
             ffi::cui_path_bar_ex(self.ctx, self.arena.cstr(id.as_ref()), segs, segments.len() as i32, o)
@@ -720,17 +772,33 @@ impl<'a> Ui<'a> {
         PathBarResult { clicked: r.clicked, submitted: str_of(r.submitted), editing: r.editing }
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// An inspector enum row (C's `cui_prop_enum`): a labeled select writing
     /// the chosen index. `items` are the choices.
-    pub fn prop_enum(&mut self, label: impl AsRef<str>, items: &[&str], index: &mut i32, o: &ffi::cui_prop_opts) -> bool {
+    pub unsafe fn prop_enum(&mut self, label: impl AsRef<str>, items: &[&str], index: &mut i32, o: &ffi::cui_prop_opts) -> bool {
         crate::assert_value_format_c(o.format);
         let ids = cstr_array(self.arena, items);
         unsafe { ffi::cui_prop_enum_ex(self.ctx, self.cs(&label), ids, items.len() as i32, index, o) }
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// An inspector text row (C's `cui_prop_text`): a labeled text field
     /// editing `value`.
-    pub fn prop_text(&mut self, label: impl AsRef<str>, value: &mut String, o: &ffi::cui_prop_opts) -> bool {
+    pub unsafe fn prop_text(&mut self, label: impl AsRef<str>, value: &mut String, o: &ffi::cui_prop_opts) -> bool {
         crate::assert_value_format_c(o.format);
         begin_c_string(value, 63);
         let changed = unsafe {
@@ -757,13 +825,21 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_input_file_drop(self.ctx, ps, paths.len() as i32, x, y) }
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `opts` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// A gradient editor with draggable, addable and removable stops
     /// (C's `cui_gradient_editor_ex`). Edits `stops` in place: the stops
     /// stay sorted by position, and C updates `count` when one is added or
     /// removed. C reads `*count` stops, so it must match the slice — one
     /// per stop, or 0 or less for an empty editor (the capacity C may grow
     /// the count to is the slice's length).
-    pub fn gradient_editor(
+    pub unsafe fn gradient_editor(
         &self,
         id: impl AsRef<str>,
         stops: &mut [ffi::cui_gradient_stop],
@@ -798,10 +874,18 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_level_meter_ex(self.ctx, self.cs(&id), levels_ptr, channels, opts) }
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `opts` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// A row of X, Y (Z, W) scrub fields for the first `components` floats
     /// of `value` (C's `cui_prop_vec_ex`, 2 to 4 components). Writes the
     /// scrubbed values back into `value`.
-    pub fn prop_vec(&self, label: impl AsRef<str>, value: &mut [f32], components: i32, opts: &ffi::cui_prop_opts) -> bool {
+    pub unsafe fn prop_vec(&self, label: impl AsRef<str>, value: &mut [f32], components: i32, opts: &ffi::cui_prop_opts) -> bool {
         // C clamps the component count up to at least one and reads that
         // many floats: an empty slice hands it a dangling pointer. C
         // printf's `opts.format` with one double as it stands.
@@ -813,9 +897,17 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_prop_vec_ex(self.ctx, self.cs(&label), value.as_mut_ptr(), components, opts) }
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// Feature flags panel (C's `cui_feature_flags`). `flags` are read and
     /// written; `envs` are extra environment override names.
-    pub fn feature_flags(
+    pub unsafe fn feature_flags(
         &mut self,
         id: impl AsRef<str>,
         flags: &mut [ffi::cui_feature_flag],
@@ -836,8 +928,16 @@ impl<'a> Ui<'a> {
         }
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// File browser panel (C's `cui_file_browser`). Writes the chosen path.
-    pub fn file_browser(&mut self, id: impl AsRef<str>, path: &mut String, o: &ffi::cui_file_browser_opts) -> ffi::cui_file_browser_result {
+    pub unsafe fn file_browser(&mut self, id: impl AsRef<str>, path: &mut String, o: &ffi::cui_file_browser_opts) -> ffi::cui_file_browser_result {
         begin_c_string(path, 1023);
         let res = unsafe {
             ffi::cui_file_browser_ex(self.ctx, self.cs(&id), path.as_mut_ptr() as *mut c_char, path.capacity(), o)
@@ -846,9 +946,17 @@ impl<'a> Ui<'a> {
         res
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// An open/save dialog drawn by CUI (C's `cui_file_picker`). Shown while
     /// `open`; writes the chosen path into `out`.
-    pub fn file_picker(&mut self, id: impl AsRef<str>, open: &mut bool, out: &mut String, o: &ffi::cui_file_picker_opts) -> bool {
+    pub unsafe fn file_picker(&mut self, id: impl AsRef<str>, open: &mut bool, out: &mut String, o: &ffi::cui_file_picker_opts) -> bool {
         begin_c_string(out, 1023);
         let ok = unsafe {
             ffi::cui_file_picker_ex(self.ctx, self.cs(&id), open, out.as_mut_ptr() as *mut c_char, out.capacity(), o)
@@ -863,8 +971,16 @@ impl<'a> Ui<'a> {
         str_of(unsafe { ffi::cui_dropped_file(self.ctx, index) })
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `fields` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// A row of filter fields (C's `cui_filter_bar`). Writes the search text.
-    pub fn filter_bar(
+    pub unsafe fn filter_bar(
         &mut self,
         id: impl AsRef<str>,
         fields: &[ffi::cui_filter_field],
@@ -918,16 +1034,32 @@ impl<'a> Ui<'a> {
         n
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// An inline editable label (C's `cui_inline_edit`). Edits `value`.
-    pub fn inline_edit(&mut self, id: impl AsRef<str>, value: &mut String, o: &ffi::cui_inline_edit_opts) -> i32 {
+    pub unsafe fn inline_edit(&mut self, id: impl AsRef<str>, value: &mut String, o: &ffi::cui_inline_edit_opts) -> i32 {
         begin_c_string(value, 127);
         let r = unsafe { ffi::cui_inline_edit_ex(self.ctx, self.cs(&id), value.as_mut_ptr() as *mut c_char, value.capacity(), o) };
         sync_c_string(value);
         r
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// Multi select (C's `cui_multi_select`). `selected` is one flag per item.
-    pub fn multi_select(&mut self, id: impl AsRef<str>, items: &[&str], selected: &mut [bool], o: &ffi::cui_multi_select_opts) -> bool {
+    pub unsafe fn multi_select(&mut self, id: impl AsRef<str>, items: &[&str], selected: &mut [bool], o: &ffi::cui_multi_select_opts) -> bool {
         assert!(!items.is_empty() && selected.len() >= items.len());
         let ids = self.arena.cstr_array(items);
         unsafe {
@@ -935,8 +1067,16 @@ impl<'a> Ui<'a> {
         }
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// Pipeline chart (C's `cui_pipeline`).
-    pub fn pipeline(
+    pub unsafe fn pipeline(
         &mut self,
         id: impl AsRef<str>,
         stages: &[&str],
@@ -976,8 +1116,19 @@ impl<'a> Ui<'a> {
         n
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
+    /// C keeps the axes labels, the series names and the format in its paint
+    /// data and reads them at draw time: they must be frame-arena (`Ui::cstr`)
+    /// or `&'static`.
     /// Radar chart (C's `cui_radar_chart`). One `axes` label per spoke.
-    pub fn radar_chart(
+    pub unsafe fn radar_chart(
         &mut self,
         id: impl AsRef<str>,
         series: &[Series],
@@ -1002,9 +1153,14 @@ impl<'a> Ui<'a> {
         text: &mut String,
         o: &ffi::cui_regex_tester_opts,
     ) -> ffi::cui_regex_tester_result {
-        for s in [&mut *pattern, &mut *text] {
-            begin_c_string(s, 255);
+        // Refuse both buffers before either is prepared: `begin_c_string`
+        // panics on an interior NUL, and panicking between the two would
+        // leave `pattern` already filled for CUI while `text` stands.
+        for s in [&*pattern, &*text] {
+            assert!(!s.contains('\0'), "CUI strings must not contain NUL bytes: {s:?}");
         }
+        begin_c_string(pattern, 255);
+        begin_c_string(text, 255);
         let r = unsafe {
             ffi::cui_regex_tester_ex(
                 self.ctx,
@@ -1021,8 +1177,16 @@ impl<'a> Ui<'a> {
         r
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// A request builder bar (C's `cui_request_bar`). Writes the URL.
-    pub fn request_bar(
+    pub unsafe fn request_bar(
         &mut self,
         id: impl AsRef<str>,
         method: &mut i32,
@@ -1037,8 +1201,18 @@ impl<'a> Ui<'a> {
         r
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
+    /// C keeps the node labels and the format in its paint data and reads
+    /// them at draw time: they must be frame-arena (`Ui::cstr`) or `&'static`.
     /// Sankey diagram (C's `cui_sankey`).
-    pub fn sankey(&mut self, id: impl AsRef<str>, nodes: &[&str], links: &[ffi::cui_sankey_link], o: &ffi::cui_sankey_opts) -> i32 {
+    pub unsafe fn sankey(&mut self, id: impl AsRef<str>, nodes: &[&str], links: &[ffi::cui_sankey_link], o: &ffi::cui_sankey_opts) -> i32 {
         crate::assert_value_format_c(o.format);
         assert!(!nodes.is_empty() && !links.is_empty());
         let ids = self.arena.cstr_array(nodes);
@@ -1047,17 +1221,33 @@ impl<'a> Ui<'a> {
         }
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// Schedule picker (C's `cui_schedule_picker`). Writes the cron text.
-    pub fn schedule_picker(&mut self, id: impl AsRef<str>, cron: &mut String, o: &ffi::cui_schedule_opts) -> ffi::cui_schedule_result {
+    pub unsafe fn schedule_picker(&mut self, id: impl AsRef<str>, cron: &mut String, o: &ffi::cui_schedule_opts) -> ffi::cui_schedule_result {
         begin_c_string(cron, 127);
         let r = unsafe { ffi::cui_schedule_picker_ex(self.ctx, self.cs(&id), cron.as_mut_ptr() as *mut c_char, cron.capacity(), o) };
         sync_c_string(cron);
         r
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// A button with a dropdown of extra actions (C's `cui_split_button`).
     /// Returns the chosen item's index or -1.
-    pub fn split_button(&mut self, label: impl AsRef<str>, items: &[&str], o: &ffi::cui_split_button_opts) -> i32 {
+    pub unsafe fn split_button(&mut self, label: impl AsRef<str>, items: &[&str], o: &ffi::cui_split_button_opts) -> i32 {
         assert!(!items.is_empty());
         let ids = self.arena.cstr_array(items);
         unsafe { ffi::cui_split_button_ex(self.ctx, self.cs(&label), ids, items.len() as i32, o) }
@@ -1070,8 +1260,16 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_stepper(self.ctx, ids, steps.len() as i32, current) }
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// Tag input (C's `cui_tag_input`). Tags are comma separated in `value`.
-    pub fn tag_input(&mut self, id: impl AsRef<str>, value: &mut String, o: &ffi::cui_tag_opts) -> bool {
+    pub unsafe fn tag_input(&mut self, id: impl AsRef<str>, value: &mut String, o: &ffi::cui_tag_opts) -> bool {
         begin_c_string(value, 255);
         let ok = unsafe { ffi::cui_tag_input_ex(self.ctx, self.cs(&id), value.as_mut_ptr() as *mut c_char, value.capacity(), o) };
         sync_c_string(value);
@@ -1101,8 +1299,16 @@ impl<'a> Ui<'a> {
         sync_c_string(text);
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// A row of toggles (C's `cui_toggle_group`). One flag per label.
-    pub fn toggle_group(&mut self, id: impl AsRef<str>, labels: &[&str], values: &mut [bool], o: &ffi::cui_toggle_group_opts) -> bool {
+    pub unsafe fn toggle_group(&mut self, id: impl AsRef<str>, labels: &[&str], values: &mut [bool], o: &ffi::cui_toggle_group_opts) -> bool {
         assert!(!labels.is_empty() && values.len() >= labels.len());
         let ids = self.arena.cstr_array(labels);
         unsafe {
@@ -1110,8 +1316,10 @@ impl<'a> Ui<'a> {
         }
     }
 
-    /// Writes URL params for the web build; a no-op natively
-    /// (C's `cui_url_set_params`).
+    /// Encodes `pairs` as a query string onto `url` — after its path,
+    /// keeping any fragment (C's `cui_url_set_params`). This edits the
+    /// string on every platform, not only the web build. False when the
+    /// result did not fit the buffer (`url` is left as it was).
     pub fn url_set_params(&mut self, url: &mut String, pairs: &[ffi::cui_kv_pair]) -> bool {
         assert!(!pairs.is_empty());
         begin_c_string(url, 511);
@@ -1122,25 +1330,49 @@ impl<'a> Ui<'a> {
         ok
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// A wheel picker (C's `cui_wheel_picker`). Writes the chosen index.
-    pub fn wheel_picker(&mut self, id: impl AsRef<str>, items: &[&str], index: &mut i32, o: &ffi::cui_wheel_opts) -> bool {
+    pub unsafe fn wheel_picker(&mut self, id: impl AsRef<str>, items: &[&str], index: &mut i32, o: &ffi::cui_wheel_opts) -> bool {
         assert!(!items.is_empty());
         let ids = self.arena.cstr_array(items);
         unsafe { ffi::cui_wheel_picker_ex(self.ctx, self.cs(&id), ids, items.len() as i32, index, o) }
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// A key/value editor (C's `cui_kv_editor`). `count` tracks the used
     /// rows; `pairs` is the fixed-capacity table.
-    pub fn kv_editor(&mut self, id: impl AsRef<str>, pairs: &mut [ffi::cui_kv_pair], count: &mut i32, o: &ffi::cui_kv_editor_opts) -> bool {
+    pub unsafe fn kv_editor(&mut self, id: impl AsRef<str>, pairs: &mut [ffi::cui_kv_pair], count: &mut i32, o: &ffi::cui_kv_editor_opts) -> bool {
         assert!(!pairs.is_empty() && *count >= 0 && (*count as usize) <= pairs.len());
         unsafe {
             ffi::cui_kv_editor_ex(self.ctx, self.cs(&id), pairs.as_mut_ptr(), count, pairs.len() as i32, o)
         }
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// A nested filter/query builder (C's `cui_query_builder`). `count`
     /// tracks the used nodes; `nodes` is the fixed-capacity arena.
-    pub fn query_builder(
+    pub unsafe fn query_builder(
         &mut self,
         id: impl AsRef<str>,
         fields: &[ffi::cui_query_field],
@@ -1154,9 +1386,17 @@ impl<'a> Ui<'a> {
         }
     }
 
+    ///
+    /// # Safety
+    ///
+    /// C reads the pointers inside `o` as they stand: every pointer must
+    /// be null (the zeroed struct's "option off") or point at memory that
+    /// stays valid as long as C reads it — through this call at least, and
+    /// through the draw for the widgets that keep paint data (see the crate
+    /// docs).
     /// A spline editor (C's `cui_curve_editor`). `count` tracks the used
     /// keys; `keys` is the fixed-capacity array.
-    pub fn curve_editor(
+    pub unsafe fn curve_editor(
         &mut self,
         id: impl AsRef<str>,
         keys: &mut [ffi::cui_curve_key],
@@ -1363,9 +1603,9 @@ mod retained_pointer_tests {
             ui.reorder_begin("r", &mut order);
             assert_eq!(order, [2, 0, 1], "no drag: the order comes back unchanged");
             for i in 0..3 {
-                ui.reorder_item_begin(i);
-                ui.text("row");
-                ui.reorder_item_end();
+                ui.reorder_item(i, |ui| {
+                    ui.text("row");
+                });
             }
             assert!(!ui.reorder_end());
             ui.reorder_begin("empty", &mut []);
@@ -1394,9 +1634,9 @@ mod retained_pointer_tests {
             unsafe { ui.carousel_begin("tour", 4, &mut index, &Default::default()) };
             assert_eq!(index, 3, "begin clamps the index into range");
             for _ in 0..4 {
-                ui.carousel_slide_begin();
-                ui.text("slide");
-                ui.carousel_slide_end();
+                ui.carousel_slide(|ui| {
+                    ui.text("slide");
+                });
             }
             ui.carousel_end(); // reads (and on a click writes) `index`
         });
@@ -1419,7 +1659,8 @@ mod retained_pointer_tests {
             let kept = unsafe { ffi::cui_get_strings(ui.ctx) };
             assert_eq!(kept, &table as *const ffi::cui_strings);
             // a calendar reads the table while it renders
-            ui.month_calendar("cal", &mut ffi::cui_date::default(), &[], &Default::default());
+            // SAFETY: no pointers outside the frame arena are involved.
+            unsafe { ui.month_calendar("cal", &mut ffi::cui_date::default(), &[], &Default::default()) };
         });
     }
 
@@ -1448,11 +1689,13 @@ mod hand_bound_wrappers {
     #[test]
     fn path_bar_reports_its_segments_and_no_click() {
         frame(|ui| {
-            let r = ui.path_bar("pb", &["repo", "cui", "src"], &Default::default());
+            // SAFETY: the segments are arena strings; the opts' pointers are null.
+            let r = unsafe { ui.path_bar("pb", &["repo", "cui", "src"], &Default::default()) };
             assert_eq!(r.clicked, -1);
             assert_eq!(r.submitted, None);
             // an empty bar goes to C as NULL and count 0, which it handles
-            let r = ui.path_bar("pb-empty", &[], &Default::default());
+            // SAFETY: as above.
+            let r = unsafe { ui.path_bar("pb-empty", &[], &Default::default()) };
             assert_eq!(r.clicked, -1);
         });
     }
@@ -1491,7 +1734,8 @@ mod hand_bound_wrappers {
     fn the_code_editor_keeps_the_text() {
         frame(|ui| {
             let mut code = String::from("fn main() {}\n");
-            let r = ui.code_editor("editor", &mut code, &Default::default());
+            // SAFETY: the opts' pointer fields are all null.
+            let r = unsafe { ui.code_editor("editor", &mut code, &Default::default()) };
             assert!(r.line_count >= 1);
             assert!(code.starts_with("fn main()"), "buffer rewritten: {code:?}");
         });
@@ -1501,10 +1745,12 @@ mod hand_bound_wrappers {
     fn prop_rows_take_slices_and_strings() {
         frame(|ui| {
             let mut idx = 1;
-            assert!(!ui.prop_enum("enum", &["A", "B", "C"], &mut idx, &Default::default()));
+            // SAFETY: the opts' pointer fields are all null.
+            assert!(!unsafe { ui.prop_enum("enum", &["A", "B", "C"], &mut idx, &Default::default()) });
             assert_eq!(idx, 1);
             let mut v = String::from("hello");
-            assert!(!ui.prop_text("text", &mut v, &Default::default()));
+            // SAFETY: as above.
+            assert!(!unsafe { ui.prop_text("text", &mut v, &Default::default()) });
             assert_eq!(v, "hello");
         });
     }

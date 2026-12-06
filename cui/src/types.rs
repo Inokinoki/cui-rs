@@ -169,7 +169,6 @@ impl Color {
     pub const INFO: Color = Color::token(Token::Info);
     pub const HOVER: Color = Color::token(Token::Hover);
     pub const SCRIM: Color = Color::token(Token::Scrim);
-    /// The nth chart series color (0-based, wraps mod 6).
     /// Multiplies the alpha channel by `alpha` (C's `cui_alpha`), a free
     /// function in C because it needs no context.
     pub fn with_alpha(self, alpha: f32) -> Color {
@@ -182,6 +181,7 @@ impl Color {
         Color { r: c.r, g: c.g, b: c.b, a: c.a }
     }
 
+    /// The nth chart series color (0-based, wraps mod 6).
     pub const fn series(n: usize) -> Color {
         Color::token(match n % 6 {
             0 => Token::Series1,

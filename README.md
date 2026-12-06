@@ -114,15 +114,15 @@ can be followed along in Rust with only syntax changes.
 **All 500 `CUI_API` functions in the v1.4.0 release are accounted for.** 499
 of them are declared as raw `extern` fns in `cui-sys` — the exception is
 `cui_log_appendv`: it takes a C `va_list`, which has no portable Rust
-spelling — each checked against its C prototype. **450 of the 500 are
-reachable from the safe layer**; the other 50 are raw surface for `unsafe`
+spelling — each checked against its C prototype. **455 of the 500 are
+reachable from the safe layer**; the other 45 are raw surface for `unsafe`
 users who bring their own window or renderer and drive `cui-sys` directly —
 the log buffer (`cui_log_init`, `cui_log_append`, `cui_log_append_text`),
 the GL and software renderer SPIs (`cui_gl_*`, `cui_sw_*`), and small
 helpers (`cui_mix`, `cui_oklch`, `cui_write_png`, `cui_url_params`). The
 safe surface has two layers:
 
-- **Hand-written safe layer** (~230 methods on `Ui` plus free functions):
+- **Hand-written safe layer** (~215 methods on `Ui` plus free functions):
   the components covered by the 12 ported examples — app lifecycle, layout,
   text, buttons, selection, input, navigation, overlays, display, charts,
   canvas painting, conversation, table, identity, input queries, theme, and
@@ -132,7 +132,8 @@ safe surface has two layers:
   discipline C's `char buf[96]` gives; container scopes are closures with
   panic-safe begin/end guards.
 - **Generated layer** (`cui-sys/src/gen.rs` + `cui/src/gen_safe.rs`, 319
-  extern functions + 235 structs, 228 thin methods): the full second-wave
+  extern functions + 235 structs, 207 thin methods, 101 of them `unsafe`):
+  the full second-wave
   gallery surface — kanban, dock, terminal, data grid (with editing),
   carousel, card stacks, code blocks, JSON viewer, blame, coverage, API
   explorer, feature flags, test explorer, stack traces, trace viewer,
@@ -152,12 +153,16 @@ safe surface has two layers:
   (`cui_key_name`, `cui_http_reason`, `cui_shortcut_label`, …) and the
   renderer introspection (`cui_get_draw_data`).
 
-The generated methods are "thin safe": `impl AsRef<str>` for strings (via
+The generated methods are "thin": `impl AsRef<str>` for strings (via
 the frame arena), `&mut String` for editable buffers (UTF-8 re-validated
 after the call), slices for pointer+count pairs, and raw `ffi::*_opts`
 structs for options — construct them with `..Default::default()` and the
-public [`Arena`](cui/src/arena.rs) for any string pointers. One thing
-stays yours to get right there: **every raw pointer field**, not just the
+public [`Arena`](cui/src/arena.rs) for any string pointers. A method that
+hands C a type carrying raw pointers (an opts struct with pointer fields, a
+slice of item structs) is an **`unsafe fn`** with a `# Safety` contract: a
+safe signature would let a pointer to a dropped local compile with no
+`unsafe` anywhere, and the crash would be reachable from safe code. What
+you owe is one thing: **every raw pointer field**, not just the
 ones C keeps past the call. A zeroed struct means "all options off"; any
 pointer you set must point at memory that stays valid for as long as C
 reads it — through the call at least, and for the widgets whose paint

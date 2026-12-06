@@ -305,8 +305,8 @@ cui_pop_clip
 cui_pop_disabled
 cui_pop_id
 cui_popover_begin
-cui_popover_close
 cui_popover_end
+cui_popover_close
 cui_popover_is_open
 cui_popover_open
 cui_popover_toggle
@@ -455,8 +455,8 @@ cui_toc_anchor
 cui_toggle_group_ex
 cui_token_color
 cui_toolbar_begin
-cui_toolbar_button_ex
 cui_toolbar_end
+cui_toolbar_button_ex
 cui_toolbar_separator
 cui_toolbar_spacer
 cui_tool_call_ex
@@ -465,9 +465,9 @@ cui_tour_ex
 cui_trace_sort
 cui_trace_view_ex
 cui_tree_begin
+cui_tree_end
 cui_tree_cell
 cui_tree_clicked
-cui_tree_end
 cui_treemap_ex
 cui_tree_sort
 cui_tree_table_begin_ex

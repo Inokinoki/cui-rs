@@ -6,7 +6,74 @@ Needs the matching unreleased `cui-sys` (publish `cui-sys` first). Soundness fix
 each was reachable from safe code — plus the follow-through for the
 corrected `cui-sys` signatures (see its changelog).
 
+Changed — the generated layer no longer pretends to be safe:
+
+- **Generated methods that hand C a raw-pointer-bearing type are `unsafe
+  fn` now** (**API change**, every one listed by its `# Safety` section).
+  They took `&ffi::*_opts` structs and slices of item structs whose
+  pointer fields C dereferences, as *safe* methods: an opts `format`
+  pointing at a dropped `CString`, or at any garbage an integer cast
+  produces, compiled with no `unsafe` anywhere and segfaulted — verified
+  with a 16-line program through `bar_list`. A thin wrapper cannot check
+  a pointer it did not allocate, so a safe signature was a lie; the
+  checked `cui::*` option structs (the `_with` methods) remain the safe
+  path, and `Ui::cstr` hands out frame-lived strings for the raw ones.
+  ~101 generated methods and 25 hand-written ones (`blame`, `path_bar`,
+  the `prop_*` family, `gradient_editor`, `sankey`, `radar_chart`, …)
+  carry the contract now; the hand-written ones document what C reads at
+  paint time (`radar_chart`, `sankey` keep labels and format in their
+  paint data).
+- **The `CUI__SCOPE` macros became closures in the generated layer**
+  (**API change**). `accordion_begin`/`accordion_end` and 19 more widget
+  pairs were exposed as two bare safe methods each, losing what the C
+  macro guarantees: the body runs only while the scope is shown
+  (`CUI__SCOPE_IF`), and `end` always runs exactly once. Collapsed,
+  `accordion_end()` executed three `cui__close` calls against whatever
+  containers happened to be open. They are closures now — `ui.accordion(..,
+  |ui| …)` with a panic-safe guard — for `accordion`, `tree`, `popover`,
+  `hover_card`, `expandable_card`, `dock_panel`, `menu_bar_menu`,
+  `inspector` (shown-only), and `button_group`, `toolbar`, `status_bar`,
+  `dock`, `dockspace`, `menu_bar`, `node_content`, `card_stack_item`,
+  `carousel_slide`, `reorder_item` (unconditional). Pairs whose `end`
+  returns a value kept their standalone methods (`card_stack`, whose end
+  reports the swiped-away card; `swipe_item`).
+- **`Ui::virtual_list` is hand-written with a better closure** (**API
+  change**): the C macro's `int *first, int *last` are outputs, and a
+  plain `FnOnce(&mut Ui)` closure cannot read what `begin` writes. The
+  closure receives the visible range — `|ui, first, last|`.
+- **`Context::input_*` no longer shadows the generated `Ui::input_*`
+  methods.** `scripts/gen_ffi.py` collected "already hand-written" names
+  from whole files, so the new `Context::input_key` etc. made the
+  generator delete the four `Ui::input_key` / `input_mouse_button` /
+  `input_mouse_move` / `input_text` methods on its next run (a
+  regenerate run diverged from the committed file; the CI freshness
+  check would have caught it). Names are collected from `impl Ui` blocks
+  only now.
+- **`Ui::id_scope`, `Ui::id_scope_int` and `Ui::disabled_scope`** run
+  their closure inside the scope and pop it even on a panic — the
+  closure forms of `push_id` / `push_id_int` / `disabled` (C's
+  `cui_id_scope` / `cui_disabled_scope` macros). The guards only tie
+  their pop to a drop, not to lexical nesting; their docs now say so.
+- **`Text::selectable`** — the C option existed; the safe struct's field
+  was missing, so selectable text could not be turned on.
+
 Fixed:
+
+- **`Input::max_bytes` at or below the field's current length panics
+  now.** C bounds edits by `cap - 1 - len`; a limit at or below the text
+  made every edit silently refused and truncated the text on undo — a
+  field that froze. The panic names both sizes; the field's doc states
+  the rule.
+- **`regex_tester` prepares both buffers only after both are
+  validated.** `pattern` was already NUL-filled for CUI when a bad
+  `text` panicked mid-preparation.
+- **`Ui::blame`'s docs describe the cache-identity caveat**: C keys its
+  block-comment cache by the `lines` pointer, and frame-arena strings
+  reuse addresses across frames, so a same-length edit may not re-run it
+  (upstream's own static-buffer callers share the limitation).
+- `url_set_params`' doc said "a no-op natively"; the C implementation
+  rewrites the string on every platform. `types.rs` had `series`'s doc on
+  `with_alpha`.
 
 - **`App` and the `cui_app_*` declarations are gated on the `app` feature.**
   With `--no-default-features` the safe layer still referenced the

@@ -290,6 +290,8 @@ pub struct Text {
     pub nowrap: bool,
     /// Tabular numbers.
     pub tabular: bool,
+    /// Selectable and copyable with the text tool.
+    pub selectable: bool,
     /// Width; default fits the text.
     pub width: Size,
     /// Multiplier, default 1.45.
@@ -308,7 +310,7 @@ impl Text {
             align: self.align.to_ffi(),
             nowrap: self.nowrap,
             tabular: self.tabular,
-            selectable: false,
+            selectable: self.selectable,
             width: sz(self.width),
             line_height: self.line_height,
             direction: self.direction.to_ffi(),
@@ -496,7 +498,9 @@ pub struct Input<'a> {
     /// The input limit in bytes, terminating NUL included; 0 uses the
     /// default (63). The binding grows the string's buffer to this before
     /// the call, and tells CUI to write no more even if the buffer is
-    /// larger — C's `char buf[96]` is `max_bytes: 96` here.
+    /// larger — C's `char buf[96]` is `max_bytes: 96` here. Must be larger
+    /// than the field's current text, or the call panics (CUI would have to
+    /// refuse every edit and truncate on undo).
     pub max_bytes: usize,
 }
 

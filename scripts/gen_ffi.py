@@ -451,6 +451,22 @@ def rust_struct_fields(src):
     return out
 
 
+def ui_impl_methods(src):
+    """Names of the `pub fn`s declared inside `impl<'a> …Ui<'a> { … }` blocks.
+
+    Scoping to the impl blocks matters: the generator must not consider a
+    generated method name taken just because the same name exists on
+    another type in the same file — `Context::input_key` used to shadow the
+    generated `Ui::input_key` this way, and a regenerate run then deleted
+    the four `Ui::input_*` methods out of gen_safe.rs."""
+    text = mask_rust_noise(src)
+    out = set()
+    for m in re.finditer(r"impl<'a>\s+(?:crate::)?Ui<'a>\s*\{", text):
+        end = _match_delimiter(text, m.end() - 1)
+        out.update(re.findall(r"\bpub (?:unsafe )?fn (\w+)\(", text[m.end():end]))
+    return out
+
+
 def c_field_names(header, tname):
     """C field names in declaration order, or None when the struct is not in
     the header (opaque types) or a field does not parse. Function-pointer
@@ -835,18 +851,78 @@ def main():
             return "scope"
         return None
 
-    # map manifest entry -> method name (avoid collisions with hand-written methods)
-    hand_methods = set(re.findall(r"pub fn (\w+)\(", (ROOT / "cui/src/lib.rs").read_text()))
-    hand_methods |= set(re.findall(r"pub fn (\w+)\(", (ROOT / "cui/src/ext.rs").read_text()))
-    hand_methods |= {"canvas", "state", "split", "split_next", "sheet", "menu", "context_menu",
-                     "user_menu", "command_palette", "reasoning", "tool_call", "agent_plan",
-                     "agent_status", "source_list", "citation", "response_actions",
-                     "prompt_suggestions", "model_picker", "chat_composer", "context_meter",
-                     "dot_chart", "event_track", "readout", "readout_with", "dot_display",
-                     "dot_display_with", "breadcrumb", "pagination", "avatar", "avatar_with",
-                     "avatar_group", "list_item", "list_item_with", "timeline_item",
-                     "timeline_item_with", "copy_button", "progress_ring", "chat_message",
-                     "chat_message_with", "number_roll", "set_font_scale", "set_reduced_motion"}
+    # map manifest entry -> method name (avoid collisions with hand-written
+    # methods): every Ui method lives in an `impl Ui` block (lib.rs, ext.rs,
+    # draw.rs), so those are the names a generated method must dodge.
+    hand_methods = set()
+    for f in ("lib.rs", "ext.rs", "draw.rs"):
+        hand_methods |= ui_impl_methods((ROOT / "cui/src" / f).read_text())
+
+    # ---- which ffi types carry raw pointers (or C function pointers) in
+    # their fields, transitively. A wrapper that hands C such a type cannot
+    # vouch for the pointers inside it, so it is `unsafe fn` with a # Safety
+    # contract: a safe signature lets a pointer to a dropped local compile
+    # with no `unsafe` anywhere, which is how a segfault came to be
+    # reachable from safe code (a format field pointing at garbage).
+    ptr_type_cache = {}
+
+    def type_has_ptr(tname, seen=()):
+        if tname in ptr_type_cache:
+            return ptr_type_cache[tname]
+        if tname not in h.structs:
+            ptr_type_cache[tname] = True  # unknown struct: refuse to vouch
+            return True
+        if tname in seen:
+            return False  # a would-be cycle: stop recursing
+        text = " ".join(h.structs[tname][0])
+        has = "*" in text or bool(re.search(r"\(\s*\*\s*\w+", text))
+        if not has:
+            for sub in dict.fromkeys(re.findall(r"\bcui_\w+\b", text)):
+                if sub != tname and type_has_ptr(sub, seen + (tname,)):
+                    has = True
+                    break
+        ptr_type_cache[tname] = has
+        return has
+
+    def sig_carries_ptr(sig_type):
+        """Whether a generated parameter's Rust type hands C raw pointers."""
+        inner = re.sub(r"^&\s*(?:mut\s+)?", "", sig_type.strip())
+        m = re.fullmatch(r"\[(?:ffi::)?cui_\w+\]", inner)
+        if m:
+            inner = inner[1:-1]
+        if inner.startswith("ffi::"):
+            return type_has_ptr(inner[len("ffi::"):])
+        return "*" in inner  # a direct raw-pointer parameter
+
+    # Per-function paragraphs folded into the # Safety section: contracts a
+    # thin wrapper cannot check, learned the hard way (each was an
+    # out-of-bounds read reachable from safe code before).
+    extra_safety = {
+        "cui_time_histogram_ex": [
+            "    /// Every series' `counts` buffer must hold at least `buckets` floats:",
+            "    /// C indexes `counts[b]` for `b` up to `buckets`, and that parameter",
+            "    /// is not tied to the buffer.",
+        ],
+        "cui_trace_view_ex": [
+            "    /// `spans` must be sorted by `track`, with every `track` below the",
+            "    /// track count: C trims only trailing spans past the last track, and",
+            "    /// indexes `tracks` by `span.track`.",
+        ],
+    }
+
+    def emit_safety_docs(sink, ptr_sigs, fn):
+        """The `# Safety` section for a wrapper whose parameters hand C raw
+        pointers: what C reads, what the caller owes."""
+        names = ", ".join("`" + s.split(": ", 1)[0].strip() + "`" for s in ptr_sigs)
+        sink.append("    ///")
+        sink.append("    /// # Safety")
+        sink.append("    ///")
+        sink.append(f"    /// C reads the pointers inside {names} as they stand: every pointer")
+        sink.append("    /// must be null (the zeroed struct's \"option off\") or point at memory")
+        sink.append("    /// that stays valid as long as C reads it — through this call at")
+        sink.append("    /// least, and through the draw for the widgets that keep paint data")
+        sink.append("    /// (see the crate docs).")
+        sink.extend(extra_safety.get(fn, []))
 
     safe = []
     safe.append("")
@@ -899,18 +975,23 @@ def main():
             continue
         kind = scope_kind(entry)
         if kind:
-            begin = next((f for e, f in fns if f.endswith("_begin")), None)
+            begin = next((f for e, f in fns if f.endswith("_begin") or f.endswith("_begin_ex")), None)
             end = next((f for e, f in fns if f.endswith("_end")), None)
-            if not begin or not end:
-                continue
-            if begin in hand_bound or end in hand_bound or entry in hand_bound:
-                continue
-            if not (autowrap_ok(begin) and autowrap_ok(end)):
-                continue
-            mname = re.sub(r"^cui_", "", begin)
-            mname = re.sub(r"_begin$", "", mname)
-            if mname in hand_methods or mname in emitted_methods:
-                continue
+            mname = re.sub(r"_begin(_ex)?$", "", re.sub(r"_ex$", "", re.sub(r"^cui_", "", begin or "")))
+            # A closure is only equivalent to the C macro when both halves are
+            # wrappable and `end` returns void — card_stack_end's "which card
+            # went away" has no home in a closure. Otherwise fall through and
+            # emit the plain begin/end methods, exactly as the manifest's
+            # function entries would have.
+            convertible = (begin and end
+                           and begin not in hand_bound and end not in hand_bound
+                           and entry not in hand_bound
+                           and h.functions[end][0].strip() == "void"
+                           and autowrap_ok(begin) and autowrap_ok(end)
+                           and mname not in hand_methods and mname not in emitted_methods)
+            if not convertible:
+                kind = None
+        if kind:
             emitted_methods.add(mname)
             used_fns.update([begin, end])
             ret, params, pos = h.functions[begin]
@@ -990,8 +1071,11 @@ def main():
                     else:
                         sig.append(f"{pname}: {rt}")
                     begin_args.append(pname)
+            ptr_sigs = [s for s in sig if sig_carries_ptr(s.split(": ", 1)[1] if ": " in s else s)]
             cond = "let shown = unsafe {" if kind == "if" else "unsafe {"
-            safe.append(f"    pub fn {mname}(&self{', ' + ', '.join(sig) if sig else ''}, f: impl FnOnce(&mut Ui)) {{")
+            if ptr_sigs:
+                emit_safety_docs(safe, ptr_sigs, begin)
+            safe.append(f"    pub {'unsafe ' if ptr_sigs else ''}fn {mname}(&mut self{', ' + ', '.join(sig) if sig else ''}, f: impl FnOnce(&mut Ui)) {{")
             safe.extend(f"        {line}" for line in checks)
             safe.append(f"        {cond} ffi::{begin}(self.ctx{', ' if begin_args else ''}{', '.join(begin_args)}) }};")
             if kind == "if":
@@ -1170,7 +1254,10 @@ def main():
                 else:
                     ret_rust = f" -> {rrt}"
             joiner = ", " if sig else ""
-            safe.append(f"    pub fn {mname}(&self{joiner}{', '.join(sig)}){ret_rust} {{")
+            ptr_sigs = [s for s in sig if sig_carries_ptr(s.split(": ", 1)[1] if ": " in s else s)]
+            if ptr_sigs:
+                emit_safety_docs(safe, ptr_sigs, fn)
+            safe.append(f"    pub {'unsafe ' if ptr_sigs else ''}fn {mname}(&self{joiner}{', '.join(sig)}){ret_rust} {{")
             safe.extend(f"        {line}" for line in prelude)
             body_call = f"ffi::{fn}(self.ctx{', ' if call else ''}{', '.join(call)}){ret_call}"
             if buffer_at is not None:
@@ -1194,17 +1281,20 @@ def main():
 
     body = "\n".join(safe)
     prelude = (
-        "//! Generated by scripts/gen_ffi.py: thin safe methods over the raw\n"
+        "//! Generated by scripts/gen_ffi.py: thin methods over the raw\n"
         "//! generated opts structs. Hand-bound functions (scripts/ffi-hand.txt)\n"
         "//! are in ext.rs instead. Do not edit by hand.\n"
         "//!\n"
-        "//! `ffi::*` parameters keep their raw pointers: C reads them, so they\n"
-        "//! must point at memory that lives as long as the call needs — see the\n"
-        "//! crate docs. The pointer fields of a raw opts struct are the\n"
-        "//! caller's: null (the zeroed struct) is the option off; anything\n"
-        "//! else must outlive every read C makes of it. A raw opts struct's\n"
-        "//! `format` fields go to printf as they stand, so the methods taking\n"
-        "//! one check them before the call.\n"
+        "//! Methods that hand C a type carrying raw pointers (an `ffi::*_opts`\n"
+        "//! struct, a slice of item structs) are `unsafe fn` with a `# Safety`\n"
+        "//! contract: the pointers inside are the caller's, and a raw pointer\n"
+        "//! is the one thing a thin wrapper cannot check. Null — the zeroed\n"
+        "//! struct — is the option off. The safe path for the common options\n"
+        "//! is the checked `cui::*` option types (opts.rs, opts2.rs), and\n"
+        "//! [`Ui::cstr`](crate::Ui::cstr) hands out frame-lived strings for\n"
+        "//! the raw ones. A raw opts struct's `format` fields go to printf as\n"
+        "//! they stand: the methods taking one check them before the call\n"
+        "//! (one float conversion, or `%%`).\n"
         "#![allow(unused_variables, clippy::too_many_arguments)]\n"
         "use crate::Ui;\n"
         "use cui_sys as ffi;\n"
@@ -1273,7 +1363,8 @@ def main():
         rfields = structs[tname]
         cfields = c_field_names(h, tname)
         if cfields is None:
-            print(f"warning: {tname} not probed (opaque or unparsed in the header)", file=sys.stderr)
+            if tname not in ("cui_ctx", "cui_app"):  # opaque on purpose: pointers only
+                print(f"warning: {tname} not probed (opaque or unparsed in the header)", file=sys.stderr)
             continue
         probe.append(f"    SZ({tname});")
         checks.append(f'    check(&t, "size", "{tname}", size_of::<{tname}>() as i64);')

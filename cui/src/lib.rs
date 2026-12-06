@@ -113,6 +113,11 @@ pub use opts::*;
 pub use opts2::*;
 pub use types::*;
 
+// Re-exported so the raw types the generated methods take (`cui_sys::*_opts`
+// and friends) are nameable as `cui::cui_sys::…` without adding the
+// `cui-sys` dependency yourself.
+pub use cui_sys;
+
 use cui_sys as ffi;
 use core::ffi::c_char;
 use core::marker::PhantomData;
@@ -590,6 +595,118 @@ impl App {
     }
 }
 
+// ------------------------------------------------------------------ Context
+
+/// Description of a headless [`Context`] — the safe fields of C's
+/// `cui_ctx_desc`. The renderer and allocator interfaces C also carries are
+/// not exposed here; bring-your-own goes through the `cui-sys` renderer SPI.
+#[derive(Clone, Debug, Default)]
+pub struct ContextDesc {
+    /// Initial theme.
+    pub theme: ThemeMode,
+    /// Initial accent color.
+    pub accent: Accent,
+    /// Skip the embedded Inter/Geist/Lucide fonts.
+    pub no_default_fonts: bool,
+    /// Default text direction.
+    pub direction: Direction,
+}
+
+/// A headless UI context (C's `cui_create`): CUI's core — layout, widgets,
+/// ids, input — with no window and no renderer attached. This is the way to
+/// drive widgets from tests: set a viewport, inject the events a window
+/// backend would deliver, run frames:
+///
+/// ```no_run
+/// # use cui::{Context, ContextDesc, Key, Mods, MouseButton};
+/// # fn f() {
+/// let mut ctx = Context::new(&ContextDesc::default()).expect("could not create a context");
+/// ctx.set_viewport(800., 600., 1.);
+/// ctx.frame(|ui| ui.heading("headless", 2));
+/// ctx.input_mouse_move(24., 12.);
+/// ctx.input_mouse_button(MouseButton::Left, true);
+/// ctx.input_key(Key::Enter, true, Mods::CTRL);
+/// ctx.frame(|ui| ui.heading("second frame", 2));
+/// # }
+/// ```
+///
+/// Injected input lands in the frame that follows it: a click is
+/// [`Context::input_mouse_button`] down before one [`Context::frame`] and
+/// `false` before the next. Like [`App`], the context belongs to the thread
+/// that created it (a `cui_ctx` is not thread safe), so it is neither `Send`
+/// nor `Sync`; its frame strings live for one [`Context::frame`] (the same
+/// arena [`App::frame`] recycles).
+pub struct Context {
+    ptr: *mut ffi::cui_ctx,
+    arena: Arena,
+}
+
+impl Drop for Context {
+    /// Destroys the CUI context, also when a panic unwinds through
+    /// [`Context::frame`].
+    fn drop(&mut self) {
+        unsafe { ffi::cui_destroy(self.ptr) }
+    }
+}
+
+impl Context {
+    /// Creates the context. Returns `None` when CUI could not (out of
+    /// memory), like a `NULL` from `cui_create`.
+    pub fn new(desc: &ContextDesc) -> Option<Context> {
+        let d = ffi::cui_ctx_desc {
+            theme: match desc.theme {
+                ThemeMode::Light => ffi::CUI_THEME_LIGHT,
+                ThemeMode::Dark => ffi::CUI_THEME_DARK,
+            },
+            accent: desc.accent.to_ffi() as i32,
+            no_default_fonts: desc.no_default_fonts,
+            direction: desc.direction.to_ffi() as i32,
+            ..Default::default() // the renderer/allocator ifaces: none attached
+        };
+        let ptr = unsafe { ffi::cui_create(&d) };
+        (!ptr.is_null()).then(|| Context { ptr, arena: Arena::new() })
+    }
+
+    /// The drawable area in logical points and the scale to physical pixels
+    /// (C's `cui_set_viewport`). A headless context needs one before its
+    /// first frame, or layout has no space to work with.
+    pub fn set_viewport(&mut self, width: f32, height: f32, scale: f32) {
+        unsafe { ffi::cui_set_viewport(self.ptr, width, height, scale) }
+    }
+
+    /// Begins a frame, runs `f` to describe the screen, ends the frame, and
+    /// recycles the frame string arena — the headless counterpart of
+    /// [`App::frame`] plus [`App::ui`]. The frame runs at 1/60 s per step
+    /// (`dt`, what [`Ui::delta_time`](crate::Ui::delta_time) reports).
+    pub fn frame(&mut self, f: impl FnOnce(&mut Ui<'_>)) {
+        unsafe { ffi::cui_begin_frame(self.ptr, 1. / 60.) };
+        f(&mut Ui { ctx: self.ptr, arena: &self.arena });
+        unsafe { ffi::cui_end_frame(self.ptr) };
+        self.arena.reset();
+    }
+
+    /// Injects a mouse move (C's `cui_input_mouse_move`), in logical points.
+    pub fn input_mouse_move(&mut self, x: f32, y: f32) {
+        unsafe { ffi::cui_input_mouse_move(self.ptr, x, y) }
+    }
+
+    /// Injects a mouse button press or release (C's `cui_input_mouse_button`).
+    pub fn input_mouse_button(&mut self, button: MouseButton, down: bool) {
+        unsafe { ffi::cui_input_mouse_button(self.ptr, button.to_ffi() as i32, down) }
+    }
+
+    /// Injects a key press or release with modifiers (C's `cui_input_key`).
+    pub fn input_key(&mut self, key: Key, down: bool, mods: Mods) {
+        unsafe { ffi::cui_input_key(self.ptr, key.to_ffi() as i32, down, mods.0) }
+    }
+
+    /// Injects typed text (C's `cui_input_text`): it reaches the focused
+    /// text field next frame; CUI drops control characters.
+    pub fn input_text(&mut self, text: &str) {
+        unsafe { ffi::cui_input_text(self.ptr, self.arena.cstr(text)) }
+    }
+}
+
 // ------------------------------------------------------------------ Ui handle
 
 /// The UI context for one frame. Obtained from [`App::ui`]; all components
@@ -964,7 +1081,10 @@ impl<'a> Ui<'a> {
 
     /// A modal dialog (C's `cui_dialog`). Drawn while `open` is true; closing
     /// it (the x, Esc, a click outside) sets it to false. The closure runs
-    /// only while the dialog is open.
+    /// only while the dialog is open. A footer button does not close it — C
+    /// clears `open` for those three ways only — so an action button has the
+    /// closure record the choice, and the write-back after the call sets
+    /// `open` false (see `examples/todo.rs`).
     pub fn dialog(&mut self, title: impl AsRef<str>, open: &mut bool, f: impl FnOnce(&mut Ui<'a>)) {
         self.dialog_impl(title.as_ref(), open, &ffi::cui_dialog_opts::default(), f);
     }
@@ -1129,7 +1249,8 @@ impl<'a> Ui<'a> {
     // --------------------------------------------------------------- table
 
     /// Begins a table (C's `cui_table`). Returns true when rows should be
-    /// built; pair with [`Ui::table_end`]:
+    /// built; pair with [`Ui::table_end`] — or use [`Ui::table`], which wraps
+    /// the pair in a closure that is ended even when it panics:
     ///
     /// ```no_run
     /// # use cui::{Table, TableColumn, Ui};
@@ -1170,6 +1291,25 @@ impl<'a> Ui<'a> {
     /// Ends the table opened by [`Ui::table_begin`].
     pub fn table_end(&mut self) {
         unsafe { ffi::cui_table_end(self.ctx) }
+    }
+
+    /// A table (C's `cui_table`): begins it, runs `f` to build the rows when
+    /// it is open, and ends it even when `f` panics. The closure form of
+    /// [`Ui::table_begin`] + [`Ui::table_end`]:
+    ///
+    /// ```no_run
+    /// # use cui::{Table, TableColumn, Ui};
+    /// # fn f(ui: &mut Ui) {
+    /// ui.table("orders", &[TableColumn { title: "Name", ..Default::default() }], &mut Table::default(), |ui| {
+    ///     ui.table_row(false);
+    ///     ui.table_cell_text("Alice");
+    /// });
+    /// # }
+    /// ```
+    pub fn table(&mut self, id: impl AsRef<str>, columns: &[TableColumn], o: &mut Table, f: impl FnOnce(&mut Ui<'a>)) {
+        if self.table_begin(id, columns, o) {
+            self.scope(ffi::cui_table_end, f);
+        }
     }
 
     // ------------------------------------------------------------- identity
@@ -1502,6 +1642,138 @@ mod c_string_tests {
             begin_c_string(&mut value, 64);
         }))
         .is_err());
+    }
+}
+
+/// The headless [`Context`]: the loop, injected input and the dialog
+/// semantics the examples build on.
+#[cfg(test)]
+mod context_tests {
+    use super::*;
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+
+    /// The headless loop: draw a button, inject a move, a press and a release
+    /// the way a window backend would, and the click lands exactly once.
+    #[test]
+    fn a_click_reaches_a_button_through_injected_input() {
+        let mut ctx = Context::new(&ContextDesc::default()).unwrap();
+        ctx.set_viewport(800., 600., 1.);
+        let mut clicks = 0;
+        let mut rect = Rect::default();
+        ctx.frame(|ui| {
+            if ui.button("hit") {
+                clicks += 1;
+            }
+        });
+        // `last_rect` is the previous frame's layout, so the first frame only
+        // primes it and this one reads the real rectangle
+        ctx.frame(|ui| {
+            if ui.button("hit") {
+                clicks += 1;
+            }
+            rect = ui.last_rect();
+        });
+        ctx.input_mouse_move(rect.x + rect.w / 2., rect.y + rect.h / 2.);
+        ctx.frame(|ui| {
+            if ui.button("hit") {
+                clicks += 1;
+            }
+        });
+        ctx.input_mouse_button(MouseButton::Left, true);
+        ctx.frame(|ui| {
+            if ui.button("hit") {
+                clicks += 1;
+            }
+        });
+        ctx.input_mouse_button(MouseButton::Left, false);
+        ctx.frame(|ui| {
+            if ui.button("hit") {
+                clicks += 1;
+            }
+        });
+        assert_eq!(clicks, 1, "exactly the release frame registers the click");
+    }
+
+    /// The dialog semantics `examples/todo.rs` (and `examples/settings.rs`)
+    /// build on: a footer button does NOT clear `open` — C does that for the
+    /// x, Esc and a click outside only — so the app must close it in the
+    /// write-back after the call. This pins C's side, so a change upstream
+    /// shows up here instead of silently keeping dialogs open.
+    #[test]
+    fn a_footer_button_closes_only_through_the_write_back() {
+        fn frame_dialog(ctx: &mut Context, open: &mut bool, clicked: &mut bool, rect: &mut Rect) {
+            ctx.frame(|ui| {
+                let mut local = *open;
+                ui.dialog("Clear finished tasks?", &mut local, |ui| {
+                    ui.dialog_footer(|ui| {
+                        if ui.button("Clear") {
+                            *clicked = true;
+                        }
+                        *rect = ui.last_rect();
+                    });
+                });
+                // the write-back todo.rs used to get wrong: it kept whatever
+                // C saw, so a click left the dialog open
+                *open = local;
+            });
+        }
+
+        let mut ctx = Context::new(&ContextDesc::default()).unwrap();
+        ctx.set_viewport(800., 600., 1.);
+        let (mut open, mut clicked, mut rect) = (true, false, Rect::default());
+        frame_dialog(&mut ctx, &mut open, &mut clicked, &mut rect); // primes the layout
+        frame_dialog(&mut ctx, &mut open, &mut clicked, &mut rect); // `rect` reads real: last_rect is the previous frame's
+        assert!(open && !clicked, "the dialog is open, nothing clicked yet");
+        ctx.input_mouse_move(rect.x + rect.w / 2., rect.y + rect.h / 2.);
+        frame_dialog(&mut ctx, &mut open, &mut clicked, &mut rect); // hover
+        ctx.input_mouse_button(MouseButton::Left, true);
+        frame_dialog(&mut ctx, &mut open, &mut clicked, &mut rect); // press
+        ctx.input_mouse_button(MouseButton::Left, false);
+        frame_dialog(&mut ctx, &mut open, &mut clicked, &mut rect); // release: the click
+        assert!(clicked, "the click reached the footer button");
+        assert!(
+            open,
+            "C does not clear `open` for a footer button: only the x, Esc and a click outside"
+        );
+    }
+
+    /// The closure form ends the table even when the body panics, and builds
+    /// the rows like the manual pair otherwise.
+    #[test]
+    fn a_panicking_table_is_ended_by_its_guard() {
+        let mut ctx = Context::new(&ContextDesc::default()).unwrap();
+        ctx.set_viewport(800., 600., 1.);
+        let r = catch_unwind(AssertUnwindSafe(|| {
+            ctx.frame(|ui| {
+                ui.table(
+                    "t",
+                    &[TableColumn { title: "Name", ..Default::default() }],
+                    &mut Table::default(),
+                    |ui| {
+                        ui.table_row(false);
+                        ui.table_cell_text("a");
+                        panic!("mid-table");
+                    },
+                );
+            });
+        }));
+        assert!(r.is_err());
+        drop(ctx); // mid-frame destroy, like the headless test helper's
+
+        // and the ordinary path builds the rows
+        let mut ctx = Context::new(&ContextDesc::default()).unwrap();
+        ctx.set_viewport(800., 600., 1.);
+        ctx.frame(|ui| {
+            ui.table(
+                "t",
+                &[TableColumn { title: "Name", ..Default::default() }],
+                &mut Table::default(),
+                |ui| {
+                    ui.table_row(false);
+                    ui.table_cell_text("Alice");
+                },
+            );
+        });
     }
 }
 

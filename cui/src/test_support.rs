@@ -1,30 +1,16 @@
 //! Headless frames for the tests: a context and a frame around a closure,
-//! the way the safe layer's tests drive widgets without a window.
+//! the way the safe layer's tests drive widgets without a window. The
+//! public [`Context`](crate::Context) is this, minus the fresh-context
+//!-per-frame part.
 
-use crate::{Arena, Ui};
-use cui_sys as ffi;
-use std::ptr;
+use crate::{Context, ContextDesc, Ui};
 
 /// One headless frame around `f`: a fresh context, `cui_begin_frame`, the
 /// closure, `cui_end_frame`, then the context is destroyed — on a panic too.
 pub(crate) fn frame(f: impl FnOnce(&mut Ui)) {
-    let ctx = unsafe { ffi::cui_create(&ffi::cui_ctx_desc::default()) };
-    assert!(!ctx.is_null());
-    let arena = Arena::new();
-    unsafe {
-        ffi::cui_set_viewport(ctx, 800., 600., 1.);
-        ffi::cui_begin_frame(ctx, 1. / 60.);
-    }
-    // The tests that check for a panic unwind through here mid-frame.
-    let _destroy = DestroyOnDrop(ptr::NonNull::new(ctx).unwrap());
-    f(&mut Ui { ctx, arena: &arena });
-    unsafe { ffi::cui_end_frame(ctx) };
-}
-
-struct DestroyOnDrop(ptr::NonNull<ffi::cui_ctx>);
-
-impl Drop for DestroyOnDrop {
-    fn drop(&mut self) {
-        unsafe { ffi::cui_destroy(self.0.as_ptr()) }
-    }
+    let mut ctx = Context::new(&ContextDesc::default()).expect("could not create a headless context");
+    ctx.set_viewport(800., 600., 1.);
+    // The tests that check for a panic unwind through here mid-frame: the
+    // context is destroyed on the way out either way.
+    ctx.frame(f);
 }

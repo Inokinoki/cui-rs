@@ -229,10 +229,10 @@ impl AppState {
                 });
             },
         );
-        if action != Confirm::None {
-            self.confirm_clear = false;
-        }
-        self.confirm_clear = confirm_clear;
+        // A footer button answers the dialog, so it closes: C clears `open`
+        // for the x, Esc and a click outside only, never for a button — the
+        // `confirm_clear` C saw is still true after a click here.
+        self.confirm_clear = confirm_clear && action == Confirm::None;
 
         if self.changed {
             self.save();

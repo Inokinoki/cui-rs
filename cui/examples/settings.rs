@@ -327,10 +327,10 @@ fn account(ui: &mut Ui, s: &mut Settings) {
             });
         },
     );
-    if action != Action::None {
-        s.confirm_delete = false;
-    }
-    s.confirm_delete = confirm;
+    // A footer button answers the dialog, so it closes: C clears `open` for
+    // the x, Esc and a click outside only, never for a button — the
+    // `confirm` C saw is still true after a click here.
+    s.confirm_delete = confirm && action == Action::None;
 }
 
 fn frame(ui: &mut Ui, s: &mut Settings) {

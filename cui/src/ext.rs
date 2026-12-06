@@ -492,14 +492,18 @@ impl<'a> crate::Ui<'a> {
 /// A native file dialog (C's `cui_app_file_dialog`). Blocking; returns the
 /// chosen path when the user confirms. On Linux this uses zenity or kdialog
 /// when installed. Callable from a frame closure: like C's `NULL` app, it
-/// targets the running app.
+/// targets the running app. A path that does not fit the 4096-byte buffer
+/// comes back truncated — C truncates at the capacity and still reports
+/// success.
 // Native dialogs live in the window layer (cui_app.h), compiled out without
 // the `app` feature like the rest of it.
 #[cfg(feature = "app")]
 pub fn file_dialog(o: &FileDialog) -> Option<String> {
     let arena = Arena::new();
     let fo = o.flatten(&arena);
-    let mut buf = vec![0u8; 1024];
+    // 4096: PATH_MAX headroom. The old 1024 truncated a longer path, and
+    // the call still said yes.
+    let mut buf = vec![0u8; 4096];
     let ok = unsafe { ffi::cui_app_file_dialog(core::ptr::null_mut(), &fo, buf.as_mut_ptr() as *mut _, buf.len()) };
     if !ok {
         return None;
@@ -508,7 +512,6 @@ pub fn file_dialog(o: &FileDialog) -> Option<String> {
     let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
     Some(String::from_utf8_lossy(&buf[..end]).into_owned())
 }
-
 
 /// What [`Ui::path_bar`](crate::Ui::path_bar) reports this frame
 /// (C's `cui_path_bar_result`). The C result's `submitted` points into

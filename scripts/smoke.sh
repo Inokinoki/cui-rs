@@ -30,8 +30,11 @@ for name in $examples; do
         status=1
         continue
     fi
-    if [ -f "$dir/../todo.txt" ]; then rm -f "$dir/../todo.txt"; fi
-    "$exe" &
+    # Each example runs in its own scratch directory: the todo example saves
+    # todo.txt beside where it runs, and that must be neither the caller's
+    # current directory nor one shared between examples.
+    rund=$(mktemp -d "${TMPDIR:-/tmp}/cui-smoke-$name.XXXXXX")
+    (cd "$rund" && exec "$exe") &
     pid=$!
     sleep "$SMOKE_SECONDS"
     if kill -0 "$pid" 2>/dev/null; then
@@ -55,6 +58,6 @@ for name in $examples; do
     done
     kill -9 "$pid" 2>/dev/null
     wait "$pid" 2>/dev/null
+    rm -rf "$rund"
 done
-rm -f "$dir/../todo.txt"
 exit $status

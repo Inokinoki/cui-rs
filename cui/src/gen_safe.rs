@@ -44,7 +44,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_alert_ex(self.ctx, self.arena.cstr(title.as_ref()), opts) }
     }
 
-    /// Animation helpers. Values move toward target with a spring and request
+    /// Animation helpers. Values move toward target with a spring and request frames while moving. Reduced motion makes them snap. — smooth, no overshoot
     pub fn animate(&self, id: u32, target: f32) -> f32 {
         unsafe { ffi::cui_animate(self.ctx, id, target) }
     }
@@ -59,7 +59,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_api_explorer_ex(self.ctx, self.arena.cstr(id.as_ref()), endpoints.as_ptr(), endpoints.len() as c_int, opts) }
     }
 
-    /// Avatar upload: a round avatar that takes a dropped image, with a camera
+    /// Avatar upload: a round avatar that takes a dropped image, with a camera badge on hover. Returns 1 when *image changed, -1 when clicked (browse), 0 otherwise. A dropped image is loaded with cui_image_load.
     pub fn avatar_upload(&self, id: impl AsRef<str>, name: impl AsRef<str>, image: &mut usize, size: f32) -> i32 {
         unsafe { ffi::cui_avatar_upload(self.ctx, self.arena.cstr(id.as_ref()), self.arena.cstr(name.as_ref()), image, size) }
     }
@@ -159,7 +159,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_code_editor_find(self.ctx, self.arena.cstr(id.as_ref()), self.arena.cstr(query.as_ref())) }
     }
 
-    /// On the editor's next frame: put the caret at a line and column (1 based),
+    /// On the editor's next frame: put the caret at a line and column (1 based), focus the editor and scroll there. Call from the same id scope.
     pub fn code_editor_goto(&self, id: impl AsRef<str>, line: i32, column: i32) {
         unsafe { ffi::cui_code_editor_goto(self.ctx, self.arena.cstr(id.as_ref()), line, column) }
     }
@@ -391,7 +391,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_flame_graph_ex(self.ctx, self.arena.cstr(id.as_ref()), spans.as_ptr(), spans.len() as c_int, view, selected, opts) }
     }
 
-    /// Where a span was drawn in the latest frame, in points (zero size when out
+    /// Where a span was drawn in the latest frame, in points (zero size when out of view). flame is the graph's id: cui_last_id(ui) right after the call.
     pub fn flame_span_rect(&self, flame: u32, span: &ffi::cui_flame_span) -> ffi::cui_rect {
         unsafe { ffi::cui_flame_span_rect(self.ctx, flame, span) }
     }
@@ -450,7 +450,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_hex_view_ex(self.ctx, self.arena.cstr(id.as_ref()), data.as_ptr(), data.len(), sel, opts) }
     }
 
-    /// Go to offset: on the view's next frame its cursor moves to offset, that byte
+    /// Go to offset: on the view's next frame its cursor moves to offset, that byte becomes the selection and it scrolls into view (to the middle when it was out of sight). Wire a "Go to" field to it; it is safe to call every frame.
     pub fn hex_view_goto(&self, id: impl AsRef<str>, offset: usize) {
         unsafe { ffi::cui_hex_view_goto(self.ctx, self.arena.cstr(id.as_ref()), offset) }
     }
@@ -501,7 +501,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_image_viewer_ex(self.ctx, self.arena.cstr(id.as_ref()), tex, image_w, image_h, view, opts) }
     }
 
-    /// Files dragged from the OS: hover while a drag is over the window (where the
+    /// Files dragged from the OS: hover while a drag is over the window (where the platform reports it), then the drop itself. Paths are UTF-8 and copied.
     pub fn input_file_hover(&self, hovering: bool, x: f32, y: f32) {
         unsafe { ffi::cui_input_file_hover(self.ctx, hovering, x, y) }
     }
@@ -551,7 +551,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_inspector_end(self.ctx) }
     }
 
-    /// A folding group header. Build its rows only when this returns true (it
+    /// A folding group header. Build its rows only when this returns true (it stays true while the group animates closed). open may be NULL for a plain section that does not fold.
     pub fn inspector_group(&self, title: impl AsRef<str>, open: &mut bool) -> bool {
         unsafe { ffi::cui_inspector_group(self.ctx, self.arena.cstr(title.as_ref()), open) }
     }
@@ -607,7 +607,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_loader_ex(self.ctx, opts) }
     }
 
-    /// Toolbar: level filters, a search field that filters and highlights,
+    /// Toolbar: level filters, a search field that filters and highlights, Follow (keeps the newest line in view; scrolling up turns it off, reaching the bottom turns it back on), Copy (selected lines, or all shown) and Clear. Click a line to select it, Shift+click for a range; with the list focused, arrows move, Shift+arrows extend, Ctrl+A selects all, Ctrl+C copies, Esc clears the selection, End follows again.
     pub fn log_view(&self, id: impl AsRef<str>, buf: &mut ffi::cui_log_buffer, opts: &ffi::cui_log_view_opts) {
         unsafe { ffi::cui_log_view_ex(self.ctx, self.arena.cstr(id.as_ref()), buf, opts) }
     }
@@ -617,7 +617,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_markdown_ex(self.ctx, self.arena.cstr(id.as_ref()), self.arena.cstr(text.as_ref()), opts) }
     }
 
-    /// CUI_TEXT_SHAPING optionally shapes static RTL lines; see docs/integration.md.
+    /// CUI_TEXT_SHAPING optionally shapes static RTL lines; see docs/integration.md. Container direction sets the paragraph base. Editing and explicit bidi formatting are unsupported; the shaper implements an experimental OpenType subset.
     pub fn measure_text(&self, font: i32, size: f32, text: impl AsRef<str>) -> ffi::cui_text_metrics {
         unsafe { ffi::cui_measure_text(self.ctx, font, size, self.arena.cstr(text.as_ref()), c_int::try_from(text.as_ref().len()).expect("string longer than i32::MAX bytes")) }
     }
@@ -657,7 +657,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_month_calendar_ex(self.ctx, self.arena.cstr(id.as_ref()), month, events.as_ptr(), events.len() as c_int, opts) }
     }
 
-    /// Seconds until CUI wants a frame (for caret blink, tooltips, toasts).
+    /// Seconds until CUI wants a frame (for caret blink, tooltips, toasts). Negative means "only on input".
     pub fn next_wakeup(&self) -> f32 {
         unsafe { ffi::cui_next_wakeup(self.ctx) }
     }
@@ -667,7 +667,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_node_begin_ex(self.ctx, node_id, x, y, self.arena.cstr(title.as_ref()), opts) }
     }
 
-    /// A row for ordinary components. They are laid out at 100% and scaled with
+    /// A row for ordinary components. They are laid out at 100% and scaled with the view, so their text is sharpest at 100% zoom and below.
     pub fn node_content_begin(&self) {
         unsafe { ffi::cui_node_content_begin(self.ctx) }
     }
@@ -707,7 +707,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_node_link(self.ctx, link_id, from_pin, to_pin) }
     }
 
-    /// What the user did this frame, one event per call; call them after
+    /// What the user did this frame, one event per call; call them after cui_node_editor_begin (and up to the end of the frame).
     pub fn node_link_created(&self, from_pin: &mut i32, to_pin: &mut i32) -> bool {
         unsafe { ffi::cui_node_link_created(self.ctx, from_pin, to_pin) }
     }
@@ -732,7 +732,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_password_strength(self.ctx, self.arena.cstr(password.as_ref())) }
     }
 
-    /// True while the menu of separator *segment is showing: build menu items
+    /// True while the menu of separator *segment is showing: build menu items for the children of that segment, then call cui_path_bar_menu_end.
     pub fn path_bar_menu_begin(&self, id: impl AsRef<str>, segment: &mut i32) -> bool {
         unsafe { ffi::cui_path_bar_menu_begin(self.ctx, self.arena.cstr(id.as_ref()), segment) }
     }
@@ -852,7 +852,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_reorder_item_end(self.ctx) }
     }
 
-    /// Asks for a frame within this many seconds even with no input, for things
+    /// Asks for a frame within this many seconds even with no input, for things that change on a timer (a clock, polling, a countdown). Call it each frame while it is needed; an idle app then sleeps until the soonest one instead of redrawing continuously.
     pub fn request_wakeup(&self, seconds: f32) {
         unsafe { ffi::cui_request_wakeup(self.ctx, seconds) }
     }
@@ -1007,12 +1007,12 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_test_explorer_ex(self.ctx, self.arena.cstr(id.as_ref()), items.as_ptr(), items.len() as c_int, opts) }
     }
 
-    /// Words fade and rise into place one after another, when first shown and
+    /// Words fade and rise into place one after another, when first shown and again whenever the text changes.
     pub fn text_reveal(&self, id: impl AsRef<str>, text: impl AsRef<str>, opts: &ffi::cui_text_fx_opts) {
         unsafe { ffi::cui_text_reveal_ex(self.ctx, self.arena.cstr(id.as_ref()), self.arena.cstr(text.as_ref()), opts) }
     }
 
-    /// Theme switcher: light, dark and (optionally) system, as a compact icon
+    /// Theme switcher: light, dark and (optionally) system, as a compact icon segmented control. mode is 0 light, 1 dark, 2 system. Light and dark are applied for you; for system call cui_set_theme with the OS setting. Returns true when mode changed.
     pub fn theme_switcher(&self, mode: &mut i32, with_system: bool) -> bool {
         unsafe { ffi::cui_theme_switcher(self.ctx, mode, with_system) }
     }
@@ -1098,7 +1098,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_tree_begin(self.ctx, self.arena.cstr(label.as_ref()), open, opts) }
     }
 
-    /// Tree cell: indentation, a disclosure chevron and a label, for tree tables
+    /// Tree cell: indentation, a disclosure chevron and a label, for tree tables (use it in a table or grid cell). Returns true when *open toggled.
     pub fn tree_cell(&self, label: impl AsRef<str>, depth: i32, has_children: bool, open: &mut bool, icon: impl AsRef<str>) -> bool {
         unsafe { ffi::cui_tree_cell(self.ctx, self.arena.cstr(label.as_ref()), depth, has_children, open, self.arena.cstr(icon.as_ref())) }
     }
@@ -1129,12 +1129,12 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_tree_table_end(self.ctx) }
     }
 
-    /// The first cell: indentation, guides, the chevron, an icon and the name
+    /// The first cell: indentation, guides, the chevron, an icon and the name (cut short with a tooltip of the whole name when it does not fit).
     pub fn tree_table_name(&self, label: impl AsRef<str>, icon: impl AsRef<str>) {
         unsafe { ffi::cui_tree_table_name(self.ctx, self.arena.cstr(label.as_ref()), self.arena.cstr(icon.as_ref())) }
     }
 
-    /// The next row in view: returns its node, or -1 when done. Then build its
+    /// The next row in view: returns its node, or -1 when done. Then build its cells: cui_tree_table_name first, then cui_data_grid_cell(_text).
     pub fn tree_table_row(&self) -> i32 {
         unsafe { ffi::cui_tree_table_row(self.ctx) }
     }
@@ -1149,7 +1149,7 @@ impl<'a> Ui<'a> {
         unsafe { ffi::cui_uptime_ex(self.ctx, self.arena.cstr(id.as_ref()), services.as_ptr(), services.len() as c_int, opts) }
     }
 
-    /// Virtual list: only the visible rows are built, so lists with a million
+    /// Virtual list: only the visible rows are built, so lists with a million rows stay fast. Fills first/last with the visible range.
     pub fn virtual_list_begin(&self, id: impl AsRef<str>, count: i32, row_height: f32, height: ffi::cui_size, first: &mut i32, last: &mut i32) {
         unsafe { ffi::cui_virtual_list_begin(self.ctx, self.arena.cstr(id.as_ref()), count, row_height, height, first, last) }
     }

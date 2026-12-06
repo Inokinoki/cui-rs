@@ -827,7 +827,7 @@ pub struct DotChartResult {
     pub clicked: bool,
 }
 
-/// Options for [`Ui::event_track`](crate::Ui::event_track)(crate::Ui::event_track) (C's `cui_event_track_opts`).
+/// Options for [`Ui::event_track`](crate::Ui::event_track) (C's `cui_event_track_opts`).
 #[derive(Debug, Default)]
 pub struct EventTrack<'a> {
     /// Width; default fills.

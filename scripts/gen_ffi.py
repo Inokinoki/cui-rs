@@ -33,6 +33,7 @@ MANIFEST = ROOT / "scripts/ffi-manifest.txt"
 OUT_FFI = ROOT / "cui-sys/src/gen.rs"
 OUT_SAFE = ROOT / "cui/src/gen_safe.rs"
 OUT_PROBE = ROOT / "cui-sys/probe/gen_probe.c"
+OUT_ICONS = ROOT / "cui/src/icons.rs"
 
 PRIM = {"bool": "bool", "float": "f32", "double": "f64", "int": "i32",
         "unsigned": "u32", "unsigned int": "u32", "size_t": "usize",
@@ -286,17 +287,34 @@ class Header:
             self.structs[name] = (fields, pos)
 
     def fn_doc(self, fn, pos):
-        """A CUI_API function's doc: the standalone comment above it if there
-        is one (it usually describes the group the function heads), else its
-        own same-line trailing comment."""
+        """A CUI_API function's doc for rustdoc: the standalone comment above
+        it (it usually describes the group the function heads) and its own
+        same-line trailing comment, whole. The old first-line cut read as
+        "...and request" mid-sentence (cui_animate), and a group note could
+        stand in for a function's own doc (cui_measure_text's shaping
+        caveat read as its whole story)."""
+        standalone = doc_before(self.comments, pos, self.text)
+        trailing = self.trailing.get(fn)
+        if standalone and trailing:
+            return f"{standalone} — {trailing}"
+        return standalone or trailing or ""
+
+    def fn_doc_group(self, fn, pos):
+        """The one-line material gen.rs's `//` notes use: the standalone
+        comment above the function if there is one, else its trailing
+        comment — what fn_doc did before it started combining the two."""
         return doc_before(self.comments, pos, self.text) or self.trailing.get(fn)
 
 
-def doc_first_line(doc, limit=130):
-    """First line of a header comment for a doc line, with `[` escaped so
-    C prose like `values[i]` cannot be parsed as an intra-doc link."""
-    line = doc.splitlines()[0].strip()[:limit] if doc else ""
-    return line.replace("[", "\\[")
+def doc_flat(doc):
+    """A whole header comment as one rustdoc line: the `*` rail of
+    continuation lines stripped, whitespace collapsed, `[` escaped so C
+    prose like `values[i]` cannot be parsed as an intra-doc link."""
+    if not doc:
+        return ""
+    flat = " ".join(ln.strip().removeprefix("*").strip() for ln in doc.splitlines())
+    flat = " ".join(flat.split())
+    return flat.replace("[", "\\[")
 
 
 def snake_to_camel(snake):
@@ -360,6 +378,25 @@ def _match_delimiter(text, open_idx):
             if depth == 0:
                 return k
     raise SystemExit(f"unbalanced delimiters in the Rust source at offset {open_idx}")
+
+
+def drop_test_modules(src):
+    """Cuts every `#[cfg(test)] mod …` block (braces matched on the masked
+    text, so braces inside string literals cannot confuse the count) — a
+    mention in a test cannot vouch for a real call."""
+    masked = mask_rust_noise(src)
+    out, i = [], 0
+    for m in re.finditer(r"#\[cfg\(test\)\]\s*(?:pub )?mod \w+", masked):
+        if m.start() < i:
+            continue
+        out.append(src[i:m.start()])
+        brace = masked.find("{", m.end())
+        if brace < 0:
+            break
+        end = _match_delimiter(masked, brace)
+        i = end + 1
+    out.append(src[i:])
+    return "".join(out)
 
 
 def rust_extern_decls(src):
@@ -465,17 +502,20 @@ def main():
         hand_bound = {l.strip() for l in hand_file.read_text().splitlines()
                       if l.strip() and not l.startswith("#")}
         # An entry here is excluded from generation, so the function is bound
-        # only if its hand-written wrapper exists: fail when one has gone
-        # missing (eight silently had — code_editor, dock_save, path_bar,
-        # prop_enum, prop_text, shortcut_label, input_file_drop and
-        # data_grid_cell_edit were unreachable from the safe layer).
-        safe_src = "\n".join((ROOT / "cui/src" / f).read_text()
+        # only if the hand-written layer really calls it: fail when the call
+        # has gone missing (eight silently had — code_editor, dock_save,
+        # path_bar, prop_enum, prop_text, shortcut_label, input_file_drop and
+        # data_grid_cell_edit were unreachable from the safe layer). A name
+        # in a comment or a test does not count, and the `_ex` spelling
+        # counts: three of the hand-bound functions (kv_editor,
+        # query_builder, curve_editor) wrap the `_ex` form.
+        safe_src = "\n".join(drop_test_modules((ROOT / "cui/src" / f).read_text())
                              for f in ("lib.rs", "ext.rs", "draw.rs"))
         missing = sorted(fn for fn in hand_bound
-                         if not re.search(rf"\b{re.escape(fn)}\b", safe_src))
+                         if not re.search(rf"\bffi::(?:{re.escape(fn)}|{re.escape(fn)}_ex)\b", safe_src))
         if missing:
             sys.exit("scripts/ffi-hand.txt lists functions with no hand-written "
-                     f"wrapper in cui/src: {', '.join(missing)}")
+                     f"call in cui/src: {', '.join(missing)}")
     new_fns = [f for f in todo if f"pub fn {f}(" not in sys_src]
 
     # ---- transitively collect needed typedefs ----
@@ -749,7 +789,7 @@ def main():
     ffi.append('extern "C" {')
     for fn in new_fns:
         ret, params, pos = h.functions[fn]
-        doc = h.fn_doc(fn, pos)
+        doc = h.fn_doc_group(fn, pos)
         if doc:
             ffi.append("    // " + doc.splitlines()[0].strip()[:110])
         rust_params = []
@@ -875,7 +915,7 @@ def main():
             used_fns.update([begin, end])
             ret, params, pos = h.functions[begin]
             doc = h.fn_doc(begin, pos)
-            safe.append("    /// " + (doc_first_line(doc) or entry))
+            safe.append("    /// " + (doc_flat(doc) or entry))
             sig = []
             begin_args = []
             checks = []
@@ -971,15 +1011,15 @@ def main():
             mname = re.sub(r"_ex$", "", re.sub(r"^cui_", "", fn))
             if mname in hand_methods or mname in emitted_methods:
                 continue
-            emitted_methods.add(mname)
-            used_fns.add(fn)
             ret, params, pos = h.functions[fn]
             first = split_params(params)[0] if split_params(params) else ""
             fp = parse_param(first)
             if not (fp and fp[0] == "cui_ctx" and fp[1] == "ui"):
                 continue  # context-free function: hand-bound or free
+            emitted_methods.add(mname)
+            used_fns.add(fn)
             doc = h.fn_doc(fn, pos)
-            safe.append("    /// " + (doc_first_line(doc) or fn))
+            safe.append("    /// " + (doc_flat(doc) or fn))
             plist = [(parse_param(p) or (None, None, None)) for p in split_params(params)]
             buffer_at = None
             for i in range(len(plist) - 1):
@@ -1183,6 +1223,24 @@ def main():
     # only the c types the emitted code names (an unused import is a warning)
     used = [t for t in ("c_char", "c_int", "c_void") if re.search(rf"\b{t}\b", tail)]
     OUT_SAFE.write_text(prelude + f"use core::ffi::{{{', '.join(used)}}};\n" + tail)
+
+    # ---- Lucide icons: the `CUI_ICON_*` string defines live in the pinned
+    # header too, so the same generator run that refreshes the bindings
+    # refreshes the icon constants (they used to come out of
+    # `vendor.sh <checkout>` alone, leaving a `--pin` stale).
+    icons = [
+        "//! Lucide icon constants, generated by scripts/gen_ffi.py from the",
+        "//! pinned release header (`CUI_ICON_*` defines). Each icon is a UTF-8",
+        "//! string usable anywhere text goes, e.g. `ICON_PLUS`.",
+        "#![allow(missing_docs)] // generated constants, named after their C macros",
+        "",
+    ]
+    icon_defs = re.findall(r'#define CUI_ICON_([A-Z0-9_]+)\s+"((?:\\x[0-9a-f]{2})+)"', h.src)
+    for name, hexes in icon_defs:
+        ch = bytes(int(b, 16) for b in hexes.split("\\x")[1:]).decode("utf-8")
+        icons.append(f'pub const ICON_{name}: &str = "{ch}";')
+    icons.append("")
+    OUT_ICONS.write_text("\n".join(icons))
 
     # ---- layout probe + link/layout tests (cover BOTH Rust FFI files) ----
     sys_src = (ROOT / "cui-sys/src/lib.rs").read_text()
@@ -1419,7 +1477,7 @@ def main():
     n_sizes = sum(1 for c in checks if '"size"' in c)
     n_offs = sum(1 for c in checks if '"offset"' in c)
     print(f"gen.rs: {len(new_fns)} functions, {len(needed)} types; gen_safe.rs methods: {len(emitted_methods)}; "
-          f"link.rs: {len(decls)} decls; layout.rs: {n_sizes} sizes, {n_offs} offsets")
+          f"link.rs: {len(decls)} decls; layout.rs: {n_sizes} sizes, {n_offs} offsets; icons.rs: {len(icon_defs)} icons")
 
 
 if __name__ == "__main__":

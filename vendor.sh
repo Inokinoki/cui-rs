@@ -178,27 +178,7 @@ case "${1:-}" in
     cp "$out/cui.h" "$out/cui.c" "$upstream_dir/"
     [ -d "$upstream/assets/fonts" ] && copy_licenses "$upstream/assets/fonts"
     run_probe
-    python3 - "$upstream" <<'EOF'
-import re, sys, pathlib
-
-header = pathlib.Path(sys.argv[1], "include/cui/cui_icons.h").read_text()
-pat = re.compile(r'#define CUI_ICON_([A-Z0-9_]+)\s+"((?:\\x[0-9a-f]{2})+)"')
-
-lines = [
-    "//! Lucide icon constants, generated from `cui_icons.h` (see `vendor.sh`).",
-    "//! Each icon is a UTF-8 string usable anywhere text goes, e.g. `ICON_PLUS`.",
-    "#![allow(missing_docs)] // generated constants, named after their C macros",
-    "",
-]
-count = 0
-for name, hexes in pat.findall(header):
-    ch = bytes(int(h, 16) for h in hexes.split("\\x")[1:]).decode("utf-8")
-    lines.append(f'pub const ICON_{name}: &str = "{ch}";')
-    count += 1
-lines.append("")
-pathlib.Path("cui/src/icons.rs").write_text("\n".join(lines))
-print(f"{count} icons generated")
-EOF
-    echo "cui-sys/c/ rebuilt from the local checkout ($upstream); build.rs compiles it with a digest-mismatch warning"
+    echo "cui-sys/c/ rebuilt from the local checkout ($upstream); build.rs compiles it with a digest-mismatch warning."
+    echo "Run python3 scripts/gen_ffi.py so the bindings and the icons follow the new header."
     ;;
 esac

@@ -111,10 +111,16 @@ can be followed along in Rust with only syntax changes.
 
 ## What is bound
 
-**499 of the 500 `CUI_API` functions in the v1.4.0 release have a callable
-Rust binding.** The exception is `cui_log_appendv`: it takes a C `va_list`,
-which has no portable Rust spelling (use `cui_log_append` or
-`cui_log_append_text`). Across two layers:
+**All 500 `CUI_API` functions in the v1.4.0 release are accounted for.** 499
+of them are declared as raw `extern` fns in `cui-sys` — the exception is
+`cui_log_appendv`: it takes a C `va_list`, which has no portable Rust
+spelling — each checked against its C prototype. **450 of the 500 are
+reachable from the safe layer**; the other 50 are raw surface for `unsafe`
+users who bring their own window or renderer and drive `cui-sys` directly —
+the log buffer (`cui_log_init`, `cui_log_append`, `cui_log_append_text`),
+the GL and software renderer SPIs (`cui_gl_*`, `cui_sw_*`), and small
+helpers (`cui_mix`, `cui_oklch`, `cui_write_png`, `cui_url_params`). The
+safe surface has two layers:
 
 - **Hand-written safe layer** (~230 methods on `Ui` plus free functions):
   the components covered by the 12 ported examples — app lifecycle, layout,
@@ -263,7 +269,7 @@ versioned `0.1.3+cui1.4.0`: the `+cui…` suffix — the same convention as
 `zstd-sys 2.0.9+zstd.1.5.5` or `libgit2-sys 0.16.2+1.7.2` — states which
 upstream release the binding targets. It shows up in `cargo pkgid`, crates.io
 and docs.rs without affecting dependency resolution. When the pin moves to a
-new upstream release, the crates re-release as e.g. `0.1.3+cui1.5.0`: one
+new upstream release, the crates re-release as e.g. `0.1.4+cui1.5.0`: one
 binding release per upstream release, so a crate version always names the
 exact CUI it was written for.
 
@@ -271,9 +277,11 @@ exact CUI it was written for.
 `cui-sys/UPSTREAM.toml` records the upstream release (version, tag and the
 SHA-256 of its amalgamated release assets), and `cui-sys/c/` holds exactly
 those assets. At build time `build.rs` verifies both digests **and** the
-`CUI_VERSION_STRING` define inside the header, then compiles — no network
-access, and compatible with crates.io, whose guidelines forbid build scripts
-from touching the network. `./vendor.sh --fetch` restores the cache after a
+`CUI_VERSION_STRING` define inside the header, then compiles — the build
+never touches the network on its own (if `cui-sys/c/` is missing it says so;
+`CUI_SYS_ALLOW_FETCH=1` opts into downloading the pinned release), which is
+also what keeps it compatible with crates.io, whose guidelines forbid build
+scripts from touching the network. `./vendor.sh --fetch` restores the cache after a
 pin change without a local checkout, and `cui-sys` uses Cargo's
 `links = "cui"`, which guarantees at most one copy of the C library in any
 dependency graph.
@@ -289,8 +297,8 @@ CUI is inside your binary — e.g. for a diagnostic line or an `about` box.
 To move to a new upstream release: run `./vendor.sh --pin v1.5.0` (it
 downloads that release's assets, checks the embedded version, computes the
 digests, updates the pin in UPSTREAM.toml and refreshes the license texts),
-then `python3 scripts/gen_ffi.py` and `./vendor.sh --fetch`, so the bindings
-and the probe table follow the new header, and commit. When the upstream
+then `python3 scripts/gen_ffi.py` and `./vendor.sh --fetch`, so the bindings,
+the icon constants and the probe table follow the new header, and commit. When the upstream
 major/minor version moved, mention it in both crates' changelogs and review
 the upstream changelog for API changes to port into the safe layer — the
 layout tests in `cui-sys` fail loudly if the C ABI moved. `supported` in

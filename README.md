@@ -132,7 +132,7 @@ safe surface has two layers:
   discipline C's `char buf[96]` gives; container scopes are closures with
   panic-safe begin/end guards.
 - **Generated layer** (`cui-sys/src/gen.rs` + `cui/src/gen_safe.rs`, 319
-  extern functions + 235 structs, 207 thin methods, 101 of them `unsafe`):
+  extern functions + 235 structs, 207 thin methods, 84 of them `unsafe`):
   the full second-wave
   gallery surface — kanban, dock, terminal, data grid (with editing),
   carousel, card stacks, code blocks, JSON viewer, blame, coverage, API

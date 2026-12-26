@@ -866,9 +866,23 @@ def main():
     # reachable from safe code (a format field pointing at garbage).
     ptr_type_cache = {}
 
+    # Names a struct's field text can carry that are not structs and hold no
+    # pointers of their own: every enum the header declares (reached through
+    # `cui_size`'s `kind`, `cui_placement`'s `placement`, ...) and the scalar
+    # typedefs. Without these the recursion hit the unknown-type refusal, and
+    # every wrapper taking such a struct went out `unsafe` for nothing —
+    # skeleton carried a `# Safety` contract over a plain `cui_size`. The
+    # function-pointer typedefs (cui_paint_fn, cui_file_list_fn, cui_gl_loader)
+    # stay out of this set on purpose: the unknown-type refusal is the right
+    # answer for them.
+    ptr_free_types = set(h.enums) | {"cui_id", "cui_texture", "cui_font"}
+
     def type_has_ptr(tname, seen=()):
         if tname in ptr_type_cache:
             return ptr_type_cache[tname]
+        if tname in ptr_free_types:
+            ptr_type_cache[tname] = False
+            return False
         if tname not in h.structs:
             ptr_type_cache[tname] = True  # unknown struct: refuse to vouch
             return True

@@ -1035,22 +1035,19 @@ fn page_disclosure(ui: &mut Ui, g: &mut Gallery) {
     ui.row(&Row { gap: 6., wrap: true, ..Default::default() }, |ui| {
         ui.text("Assigned to");
         ui.link("@jonas");
-        // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-        unsafe {
-            ui.hover_card("grace-card", &cui_sys::cui_hover_card_opts { width: 300., ..Default::default() }, |ui| {
-                ui.row(&Row { gap: 12., align: Align::Start, ..Default::default() }, |ui| {
-                    ui.avatar_with("Jonas Berg", &cui::Avatar { size: 44., status: Some("online"), ..Default::default() });
-                    ui.column(&Column { gap: 4., width: Size::FILL, ..Default::default() }, |ui| {
-                        ui.text_with("Jonas Berg", &Text { font: cui::font::MEDIUM, ..Default::default() });
-                        ui.text_with("Engineer on the rendering team. Joined March 2024.", &Text { size: 13., color: Color::TEXT_SECONDARY, ..Default::default() });
-                        ui.row(&Row { gap: 6., pad_top: 4., wrap: true, ..Default::default() }, |ui| {
-                            ui.icon(cui::ICON_CALENDAR, 12., Color::TEXT_MUTED);
-                            ui.text_with("Usually replies within an hour", &Text { size: 12., color: Color::TEXT_MUTED, ..Default::default() });
-                        });
+        ui.hover_card("grace-card", &cui_sys::cui_hover_card_opts { width: 300., ..Default::default() }, |ui| {
+            ui.row(&Row { gap: 12., align: Align::Start, ..Default::default() }, |ui| {
+                ui.avatar_with("Jonas Berg", &cui::Avatar { size: 44., status: Some("online"), ..Default::default() });
+                ui.column(&Column { gap: 4., width: Size::FILL, ..Default::default() }, |ui| {
+                    ui.text_with("Jonas Berg", &Text { font: cui::font::MEDIUM, ..Default::default() });
+                    ui.text_with("Engineer on the rendering team. Joined March 2024.", &Text { size: 13., color: Color::TEXT_SECONDARY, ..Default::default() });
+                    ui.row(&Row { gap: 6., pad_top: 4., wrap: true, ..Default::default() }, |ui| {
+                        ui.icon(cui::ICON_CALENDAR, 12., Color::TEXT_MUTED);
+                        ui.text_with("Usually replies within an hour", &Text { size: 12., color: Color::TEXT_MUTED, ..Default::default() });
                     });
                 });
             });
-        }
+        });
         ui.text("and due Friday.");
     });
 
@@ -1561,13 +1558,11 @@ fn page_social(ui: &mut Ui, g: &mut Gallery) {
     ui.row(&Row { gap: 24., align: Align::Start, width: Size::FILL, wrap: true, ..Default::default() }, |ui| {
         ui.column(&Column { width: Size::grow(3.), min_width: 280., gap: 10., ..Default::default() }, |ui| {
             section(ui, "Image viewer", Some("Wheel to zoom around the pointer, drag to pan, double-click for 100%."));
-            // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-            unsafe { ui.image_viewer("viewer", after, 640, 400, &mut m.image_view, &cui_sys::cui_image_viewer_opts { height: Size::px(260.).to_ffi(), ..Default::default() }) };
+            ui.image_viewer("viewer", after, 640, 400, &mut m.image_view, &cui_sys::cui_image_viewer_opts { height: Size::px(260.).to_ffi(), ..Default::default() });
         });
         ui.column(&Column { width: Size::grow(2.), min_width: 240., gap: 10., ..Default::default() }, |ui| {
             section(ui, "Cropper", Some("Drag the corners; the square keeps its shape."));
-            // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-            unsafe { ui.cropper("cropper", after, 640, 400, &mut m.crop, &cui_sys::cui_cropper_opts { aspect: 1., height: Size::px(260.).to_ffi(), ..Default::default() }) };
+            ui.cropper("cropper", after, 640, 400, &mut m.crop, &cui_sys::cui_cropper_opts { aspect: 1., height: Size::px(260.).to_ffi(), ..Default::default() });
         });
     });
     ui.row(&Row { gap: 24., align: Align::Start, width: Size::FILL, ..Default::default() }, |ui| {
@@ -1580,8 +1575,7 @@ fn page_social(ui: &mut Ui, g: &mut Gallery) {
             section(ui, "Card stack", Some("Flick the top card away, left or right."));
             let names = ["Kyoto", "Lisbon", "Reykjavik", "Oaxaca", "Hanoi"];
             let cols = [0xc8553du32, 0x2d3047, 0x5b8e7d, 0xb7791f, 0x1f3a5f];
-            // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-            unsafe { ui.card_stack_begin("deck", 3, &cui_sys::cui_card_stack_opts { width: Size::px(260.).to_ffi(), height: 200., ..Default::default() }) };
+            ui.card_stack_begin("deck", 3, &cui_sys::cui_card_stack_opts { width: Size::px(260.).to_ffi(), height: 200., ..Default::default() });
             for k in 0..3 {
                 let idx = (m.deck + k) % 5;
                 ui.card_stack_item(k as i32, |ui| {
@@ -2010,15 +2004,12 @@ fn page_motion(ui: &mut Ui, g: &mut Gallery) {
     section(ui, "Text effects", Some("A shimmer for pending work, a typewriter for streamed text, words that settle into place."));
     ui.card(&Card { gap: 18., pad: 20., width: Size::FILL, ..Default::default() }, |ui| {
         ui.row(&Row { gap: 10., align: Align::Center, ..Default::default() }, |ui| {
-            // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-            unsafe { ui.loader(&cui_sys::cui_loader_opts { style: cui_sys::CUI_LOADER_DOTS, size: 22., ..Default::default() }) };
-            // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-            unsafe { ui.shimmer_text("Thinking about your question…", &cui_sys::cui_text_fx_opts { size: 15., ..Default::default() }) };
+            ui.loader(&cui_sys::cui_loader_opts { style: cui_sys::CUI_LOADER_DOTS, size: 22., ..Default::default() });
+            ui.shimmer_text("Thinking about your question…", &cui_sys::cui_text_fx_opts { size: 15., ..Default::default() });
         });
         let _replay_id = ui.push_id_int(m.replay);
         ui.typewriter("tw", "CUI draws a full frame in a fraction of a millisecond, so text can stream in as fast as it arrives.", &TextFx { caret: true, size: 15., ..Default::default() });
-        // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-        unsafe { ui.text_reveal("rv", "The release build finished in 3 minutes 42 seconds.", &cui_sys::cui_text_fx_opts { size: 20., font: cui::font::DISPLAY, ..Default::default() }) };
+        ui.text_reveal("rv", "The release build finished in 3 minutes 42 seconds.", &cui_sys::cui_text_fx_opts { size: 20., font: cui::font::DISPLAY, ..Default::default() });
         ui.row(&Row { gap: 8., align: Align::Center, ..Default::default() }, |ui| {
             ui.text_with("Deploying to", &Text { font: cui::font::DISPLAY, size: 26., ..Default::default() });
             let words = ["staging.", "eu-west.", "us-east.", "all regions."];
@@ -2029,31 +2020,26 @@ fn page_motion(ui: &mut Ui, g: &mut Gallery) {
         }
     });
     section(ui, "Gradient text and spotlight cards", Some("A light follows the pointer across a card and along its edge. A beam marks the one card that is live."));
-    // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-    unsafe { ui.gradient_text("Kiln 2.4", &cui_sys::cui_gradient_text_opts { font: cui::font::DISPLAY, size: 34., animate: true, ..Default::default() }) };
+    ui.gradient_text("Kiln 2.4", &cui_sys::cui_gradient_text_opts { font: cui::font::DISPLAY, size: 34., animate: true, ..Default::default() });
     ui.row(&Row { gap: 14., align: Align::Stretch, width: Size::FILL, ..Default::default() }, |ui| {
         let titles = ["Software", "OpenGL 3.3", "Your own"];
         let blurbs = ["Plain C into a pixel buffer. No GPU needed.", "The default on desktop. Deploying now.", "The core emits triangles; bring any GPU API."];
         for (k, title) in titles.iter().enumerate() {
             let _spot_id = ui.push_id_int(k as i32);
-            // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-            unsafe {
-                ui.spotlight(
-                    "spot",
-                    &cui_sys::cui_spotlight_opts { width: Size::grow(1.).to_ffi(), beam: k == 1, ..Default::default() },
-                    |ui| {
-                        ui.text_with(*title, &Text { font: cui::font::MEDIUM, size: 15., ..Default::default() });
-                        ui.text_with(blurbs[k], &Text { size: 13., color: Color::TEXT_SECONDARY, ..Default::default() });
-                    },
-                );
-            }
+            ui.spotlight(
+                "spot",
+                &cui_sys::cui_spotlight_opts { width: Size::grow(1.).to_ffi(), beam: k == 1, ..Default::default() },
+                |ui| {
+                    ui.text_with(*title, &Text { font: cui::font::MEDIUM, size: 15., ..Default::default() });
+                    ui.text_with(blurbs[k], &Text { size: 13., color: Color::TEXT_SECONDARY, ..Default::default() });
+                },
+            );
         }
     });
     section(ui, "Loaders", Some("Dots, bars, pulse, orbit and grid."));
     ui.row(&Row { gap: 36., align: Align::Center, ..Default::default() }, |ui| {
         for k in 0..5 {
-            // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-            unsafe { ui.loader(&cui_sys::cui_loader_opts { style: k, size: 28., ..Default::default() }) };
+            ui.loader(&cui_sys::cui_loader_opts { style: k, size: 28., ..Default::default() });
         }
     });
     section(ui, "Dock", Some("Icons grow as the pointer passes."));
@@ -2115,8 +2101,7 @@ fn page_motion(ui: &mut Ui, g: &mut Gallery) {
                 ui.row(&Row { gap: 12., align: Align::Center, width: Size::FILL, ..Default::default() }, |ui| {
                     ui.icon_button_with(cui::ICON_PLAY, &cui::Button { size: ControlSize::Sm, variant: cui::ButtonVariant::Secondary, ..Default::default() });
                     ui.box_(&BoxOpts { width: Size::FILL, ..Default::default() }, |ui| {
-                        // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-                        unsafe { ui.waveform("wave", &m.peaks, &mut m.wave_progress, &cui_sys::cui_waveform_opts { height: 34., ..Default::default() }) };
+                        ui.waveform("wave", &m.peaks, &mut m.wave_progress, &cui_sys::cui_waveform_opts { height: 34., ..Default::default() });
                     });
                     ui.text_with("0:42", &Text { size: 12., tabular: true, color: Color::TEXT_MUTED, ..Default::default() });
                 });
@@ -2575,7 +2560,9 @@ fn devtools_query(ui: &mut Ui, g: &mut Gallery) {
         // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
         unsafe { ui.query_builder("filter", &m.qb_fields, &mut m.qb_nodes, &mut m.qb_n, &cui_sys::cui_query_opts::default()) };
         let mut text = String::with_capacity(256);
-        ui.query_text(&m.qb_fields, &m.qb_nodes, &mut text);
+        // SAFETY: the field names are 'static C strings and the nodes' values
+        // are NUL-terminated by construction (see `node_value`).
+        unsafe { ui.query_text(&m.qb_fields, &m.qb_nodes, &mut text) };
         ui.text_with(text, &Text { size: 12., color: Color::TEXT_MUTED, ..Default::default() });
     });
 }
@@ -2959,7 +2946,8 @@ fn cov_file(path: &'static str, lines: i32, lines_hit: i32, branches: i32, branc
 fn devtools2_regex(ui: &mut Ui, g: &mut Gallery) {
     let m = &mut g.more;
     ui.column(&Column { gap: 10., width: Size::FILL, max_width: 760., ..Default::default() }, |ui| {
-        ui.regex_tester("rx", &mut m.rx_pat, &mut m.rx_text, &cui_sys::cui_regex_tester_opts { height: 110., ..Default::default() });
+        // SAFETY: the opts' pointer fields are all null (`flags` falls back to the widget's own storage).
+        unsafe { ui.regex_tester("rx", &mut m.rx_pat, &mut m.rx_text, &cui_sys::cui_regex_tester_opts { height: 110., ..Default::default() }) };
     });
 }
 

@@ -1099,8 +1099,23 @@ impl<'a> Ui<'a> {
     }
 
     /// Renders a query tree to text (C's `cui_query_text`).
-    pub fn query_text(&mut self, fields: &[ffi::cui_query_field], nodes: &[ffi::cui_query_node], out: &mut String) -> usize {
+    ///
+    /// # Safety
+    ///
+    /// C reads each field's `name` with `strlen` as it renders: it must be
+    /// null (rendered as "?") or point at a valid NUL-terminated string for
+    /// the call. The struct is shared with the query builder, but this
+    /// function does not touch `choices`. Every node's `value` is checked
+    /// below the signature — that part is inline data, so the wrapper can.
+    pub unsafe fn query_text(&mut self, fields: &[ffi::cui_query_field], nodes: &[ffi::cui_query_node], out: &mut String) -> usize {
         assert!(!nodes.is_empty());
+        // C reads `nd->value` with strlen (cui__qb_put): an array with no NUL
+        // read past the node's 64 bytes. Checkable, so it panics before the
+        // call.
+        assert!(
+            nodes.iter().all(|n| n.value.contains(&0)),
+            "query_text: every node's `value` must be NUL-terminated (C reads it with strlen)"
+        );
         begin_c_string(out, 1023);
         let n = unsafe {
             ffi::cui_query_text(
@@ -1146,7 +1161,25 @@ impl<'a> Ui<'a> {
 
     /// Regex tester (C's `cui_regex_tester`). Both `pattern` and `text` are
     /// editable buffers.
-    pub fn regex_tester(
+    ///
+    /// # Safety
+    ///
+    /// When `o.flags` is non-null, C reads and writes `*o.flags` during this
+    /// call (the i / m / s toggles write the combined flags back): it must
+    /// point at one writable `i32` for the call. Null falls back to the
+    /// widget's own flag storage. A pointer the caller does not own no
+    /// longer compiles (this was a segfault when the method was safe):
+    ///
+    /// ```compile_fail
+    /// # use cui::cui_sys as ffi;
+    /// # fn f(ui: &mut cui::Ui) {
+    /// let o = ffi::cui_regex_tester_opts { flags: 0x1usize as *mut i32, ..Default::default() };
+    /// let mut pattern = String::from("a");
+    /// let mut text = String::from("b");
+    /// ui.regex_tester("rx", &mut pattern, &mut text, &o);
+    /// # }
+    /// ```
+    pub unsafe fn regex_tester(
         &mut self,
         id: impl AsRef<str>,
         pattern: &mut String,
@@ -1320,8 +1353,23 @@ impl<'a> Ui<'a> {
     /// keeping any fragment (C's `cui_url_set_params`). This edits the
     /// string on every platform, not only the web build. False when the
     /// result did not fit the buffer (`url` is left as it was).
+    ///
+    /// Every enabled pair's `key` and non-empty `value` must be
+    /// NUL-terminated within their fixed arrays — C encodes both with
+    /// `strlen` — and the call panics on one that is not (the check is
+    /// inline data, so the wrapper can make it). Pairs C skips (disabled,
+    /// or an empty key) never get their arrays scanned and are exempt.
     pub fn url_set_params(&mut self, url: &mut String, pairs: &[ffi::cui_kv_pair]) -> bool {
         assert!(!pairs.is_empty());
+        for p in pairs {
+            if !p.enabled || p.key[0] == 0 {
+                continue;
+            }
+            assert!(
+                p.key.contains(&0) && (p.value[0] == 0 || p.value.contains(&0)),
+                "url_set_params: an enabled pair's key or value has no NUL terminator (C reads both with strlen)"
+            );
+        }
         begin_c_string(url, 511);
         let ok = unsafe {
             ffi::cui_url_set_params(url.as_mut_ptr() as *mut c_char, url.capacity(), pairs.as_ptr(), pairs.len() as i32)
@@ -1518,7 +1566,16 @@ pub fn query_op_name(ty: i32, op: i32) -> Option<String> {
 /// One row of a [`cui_log_buffer`](cui_sys::cui_log_buffer) (C's `cui_log_get`).
 /// Returns the line's metadata and its text, or `None` when `i` is out of
 /// range (C returns a NULL line pointer) or the line is empty.
-pub fn log_get(buf: &ffi::cui_log_buffer, i: i32) -> Option<(ffi::cui_log_line, String)> {
+///
+/// # Safety
+///
+/// `buf` must be a log buffer CUI set up — through `cui_sys::cui_log_init`
+/// or [`Ui::log_view`](crate::Ui::log_view) — with `lines`, `line_cap` and
+/// `text` describing real storage. C indexes `lines[(first + i) % line_cap]`
+/// and reads `text + line.offset`: a zeroed or hand-made buffer was a
+/// division by zero or a wild read (the struct's fields are public because
+/// the log API is raw surface; the binding cannot check any of it).
+pub unsafe fn log_get(buf: &ffi::cui_log_buffer, i: i32) -> Option<(ffi::cui_log_line, String)> {
     let mut text: *const c_char = core::ptr::null();
     let line = unsafe { ffi::cui_log_get(buf, i, &mut text) };
     if line.is_null() {
@@ -1761,6 +1818,20 @@ mod hand_bound_wrappers {
             let mut v = String::from("keep");
             assert!(!ui.data_grid_cell_edit(&mut v));
             assert_eq!(v, "keep");
+        });
+    }
+
+    #[test]
+    fn the_regex_tester_takes_null_flags_and_edits_both_buffers() {
+        frame(|ui| {
+            let mut pattern = String::from("o+h");
+            let mut text = String::from("sooooh happy");
+            // SAFETY: the opts' pointer fields are all null (`flags` falls
+            // back to the widget's own storage).
+            let r = unsafe { ui.regex_tester("rx", &mut pattern, &mut text, &Default::default()) };
+            assert!(r.valid);
+            assert!(r.matches >= 1, "o+h matches 'sooooh happy' at least once");
+            assert_eq!((pattern.as_str(), text.as_str()), ("o+h", "sooooh happy"));
         });
     }
 }

@@ -18,11 +18,12 @@ Changed — the generated layer no longer pretends to be safe:
   a pointer it did not allocate, so a safe signature was a lie; the
   checked `cui::*` option structs (the `_with` methods) remain the safe
   path, and `Ui::cstr` hands out frame-lived strings for the raw ones.
-  ~101 generated methods and 25 hand-written ones (`blame`, `path_bar`,
-  the `prop_*` family, `gradient_editor`, `sankey`, `radar_chart`, …)
-  carry the contract now; the hand-written ones document what C reads at
-  paint time (`radar_chart`, `sankey` keep labels and format in their
-  paint data).
+  ~84 generated methods (17 pointer-free wrappers came back safe — see
+  below) and 28 hand-written ones (`blame`, `path_bar`, the `prop_*`
+  family, `gradient_editor`, `sankey`, `radar_chart`, `regex_tester`,
+  `query_text`, `log_get`, …) carry the contract now; the hand-written
+  ones document what C reads at paint time (`radar_chart`, `sankey` keep
+  labels and format in their paint data).
 - **The `CUI__SCOPE` macros became closures in the generated layer**
   (**API change**). `accordion_begin`/`accordion_end` and 19 more widget
   pairs were exposed as two bare safe methods each, losing what the C
@@ -56,6 +57,23 @@ Changed — the generated layer no longer pretends to be safe:
   their pop to a drop, not to lexical nesting; their docs now say so.
 - **`Text::selectable`** — the C option existed; the safe struct's field
   was missing, so selectable text could not be turned on.
+- **The pointer-free generated methods are safe again** (17 of them).
+  `type_has_ptr` in `scripts/gen_ffi.py` treated every `cui_*` name it
+  could not find as a pointer-bearing struct — the header's enums
+  (reached through `cui_size`'s `kind`, `cui_placement`'s `placement`, …)
+  and the scalar typedefs (`cui_font`, `cui_id`, `cui_texture`) included —
+  so wrappers over plain data went out `unsafe` for nothing: `skeleton`
+  carried a `# Safety` contract over a plain `cui_size`. Enums and the
+  scalar typedefs are recognized now, and `skeleton`, `shimmer_text`,
+  `text_reveal`, `popover`, `hover_card`, `inspector`, `markdown`,
+  `loader`, `image`, `image_viewer`, `cropper`, `gradient_text`,
+  `spotlight`, `waveform`, `card_stack_begin`, `diff_view_rows` and
+  `node_editor_begin` are plain methods. Each was checked against the C
+  source before the flip: the `&mut` out-parameters among them are read
+  and written during the call only (`waveform`'s paint data copies
+  `*progress` by value; `image_viewer`/`cropper` write `view`/`crop` back
+  during the call and draw from their own widget state;
+  `node_editor_begin` uses `view` inside the call).
 
 Fixed:
 
@@ -158,6 +176,22 @@ Fixed:
   account did nothing visible. Both write back `local && action == None`
   now, the `Ui::dialog` docs state the rule, and a `Context` regression
   test pins C's side of it.
+- **The last safe entry points that dereference caller pointers are
+  `unsafe fn`.** `regex_tester` took raw opts whose `flags` is a
+  `*mut i32` C reads and writes during the call (null falls back to the
+  widget's own storage): a bogus pointer was a segfault with no `unsafe`
+  anywhere. It carries a `# Safety` contract and a `compile_fail`
+  doctest now. `query_text` took `cui_query_field`s whose `name` C
+  renders with `strlen` — a dangling one crashed from safe code; it is
+  `unsafe fn`, and it asserts every node's `value` NUL-terminated (C
+  reads that with `strlen` too, so a full 64-byte array read past the
+  node). `log_get` is `unsafe fn`: C indexes
+  `lines[(first + i) % line_cap]` and reads `text + offset`, so a zeroed
+  or hand-made buffer was a division by zero or a wild read
+  (`Ui::log_view` already carried the same contract). `url_set_params`
+  stays safe but asserts each enabled pair's `key`/`value`
+  NUL-termination for the same strlen reason (a pair C skips — disabled,
+  or an empty key — is exempt: its arrays are never scanned).
 
 Changed:
 

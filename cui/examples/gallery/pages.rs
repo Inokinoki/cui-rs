@@ -450,21 +450,17 @@ pub fn page_overlays(ui: &mut Ui, g: &mut Gallery) {
             if ui.button_with("Filters", &Button { icon: Some(cui::ICON_FILTER), ..Default::default() }) {
                 ui.popover_toggle("filters");
             }
-            // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-            unsafe {
-                ui.popover("filters", &cui_sys::cui_popover_opts { width: 280., ..Default::default() }, |ui| {
+            ui.popover("filters", &cui_sys::cui_popover_opts { width: 280., ..Default::default() }, |ui| {
                 ui.label("Filter results");
                 ui.checkbox("Only active", &mut g.newsletter);
                 ui.checkbox("Include archived", &mut g.marketing);
                 ui.slider_with("Minimum score", &mut g.brightness, 0., 100., &Slider { show_value: true, ..Default::default() });
-                    ui.row(&Row { gap: 8., justify: Justify::End, ..Default::default() }, |ui| {
-                        if ui.button_with("Apply", &Button { variant: ButtonVariant::Primary, size: ControlSize::Sm, ..Default::default() }) {
-                            ui.popover_close("filters");
-                        }
-                    });
-                },
-            );
-            }
+                ui.row(&Row { gap: 8., justify: Justify::End, ..Default::default() }, |ui| {
+                    if ui.button_with("Apply", &Button { variant: ButtonVariant::Primary, size: ControlSize::Sm, ..Default::default() }) {
+                        ui.popover_close("filters");
+                    }
+                });
+            });
         });
         ui.card(
             &Card { muted: true, id: Some("ctx-area"), pad: 28., align: Align::Center, hoverable: true, ..Default::default() },
@@ -557,21 +553,15 @@ pub fn page_feedback(ui: &mut Ui, _g: &mut Gallery) {
         ui.card(&Card { gap: 14., ..Default::default() }, |ui| {
             ui.heading("Loading", 4);
             ui.row(&Row { gap: 12., wrap: true, ..Default::default() }, |ui| {
-                // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-                unsafe { ui.skeleton(Size::px(40.).to_ffi(), 40.) };
+                ui.skeleton(Size::px(40.).to_ffi(), 40.);
                 ui.column(&Column { gap: 8., width: Size::FILL, ..Default::default() }, |ui| {
-                    // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-                    unsafe { ui.skeleton(Size::pct(70.).to_ffi(), 12.) };
-                    // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-                    unsafe { ui.skeleton(Size::pct(45.).to_ffi(), 12.) };
+                    ui.skeleton(Size::pct(70.).to_ffi(), 12.);
+                    ui.skeleton(Size::pct(45.).to_ffi(), 12.);
                 });
             });
-            // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-            unsafe { ui.skeleton(Size::FILL.to_ffi(), 88.) };
-            // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-            unsafe { ui.skeleton(Size::pct(90.).to_ffi(), 12.) };
-            // SAFETY: the strings are 'static or frame-arena and the buffers outlive the call; see the crate docs on the generated layer.
-            unsafe { ui.skeleton(Size::pct(60.).to_ffi(), 12.) };
+            ui.skeleton(Size::FILL.to_ffi(), 88.);
+            ui.skeleton(Size::pct(90.).to_ffi(), 12.);
+            ui.skeleton(Size::pct(60.).to_ffi(), 12.);
         });
     });
     ui.box_(&BoxOpts { dir: Dir::Grid, columns: 2, min_column_width: 260., gap: 16., ..Default::default() }, |ui| {

@@ -2103,4 +2103,86 @@ mod soundness_regressions {
             let _ = unsafe { ui.prop_float("p", &mut v, &Default::default()) };
         });
     }
+
+    /// A NUL-terminated fixed char array, the way CUI's structs carry them
+    /// (`cui_query_node::value` is `[c_char; 64]`, `cui_kv_pair`'s
+    /// `key`/`value` are 64/256).
+    fn c_filled<const N: usize>(s: &str) -> [core::ffi::c_char; N] {
+        let mut v = [0 as core::ffi::c_char; N];
+        for (i, b) in s.bytes().enumerate() {
+            v[i] = b as core::ffi::c_char;
+        }
+        v
+    }
+
+    #[test]
+    fn query_text_refuses_an_unterminated_value() {
+        // C reads `nd->value` with strlen: this read past the node's 64 bytes
+        assert!(panics_before_cui(|ui| {
+            let node = ffi::cui_query_node { value: [b'x' as core::ffi::c_char; 64], ..Default::default() };
+            let mut out = String::new();
+            // SAFETY: the point is the value assert, before any call.
+            let _ = unsafe { ui.query_text(&[], &[node], &mut out) };
+        }));
+    }
+
+    #[test]
+    fn query_text_renders_a_rule() {
+        frame(|ui| {
+            let fields = [ffi::cui_query_field { name: c"status".as_ptr(), type_: ffi::CUI_QUERY_TEXT, ..Default::default() }];
+            let nodes = [ffi::cui_query_node { field: 0, op: 0, value: c_filled("Open"), ..Default::default() }];
+            let mut out = String::new();
+            // SAFETY: the field name is a 'static C string; the value is NUL-terminated.
+            let n = unsafe { ui.query_text(&fields, &nodes, &mut out) };
+            assert_eq!(&out[..n], "status is \"Open\"");
+        });
+    }
+
+    #[test]
+    fn url_set_params_refuses_unterminated_pairs() {
+        // An enabled pair's key with no NUL: C's cui__url_encode scanned past
+        // the array. Checkable, so it panics before the call — for the value
+        // too (scanned whenever the key is non-empty).
+        assert!(panics_before_cui(|ui| {
+            let pair = ffi::cui_kv_pair { enabled: true, key: [b'x' as core::ffi::c_char; 64], ..Default::default() };
+            let mut url = String::from("https://example.com");
+            let _ = ui.url_set_params(&mut url, &[pair]);
+        }));
+        assert!(panics_before_cui(|ui| {
+            let pair = ffi::cui_kv_pair { enabled: true, key: c_filled("q"), value: [b'y' as core::ffi::c_char; 256], ..Default::default() };
+            let mut url = String::from("https://example.com");
+            let _ = ui.url_set_params(&mut url, &[pair]);
+        }));
+    }
+
+    #[test]
+    fn url_set_params_encodes_and_keeps_the_fragment() {
+        frame(|ui| {
+            let pair = ffi::cui_kv_pair { enabled: true, key: c_filled("q"), value: c_filled("r ui"), ..Default::default() };
+            let mut url = String::from("https://example.com/path#frag");
+            assert!(ui.url_set_params(&mut url, &[pair]));
+            assert_eq!(url, "https://example.com/path?q=r%20ui#frag");
+            // a disabled pair is skipped whole: its arrays are never scanned
+            let off = ffi::cui_kv_pair { enabled: false, key: [b'x' as core::ffi::c_char; 64], value: [b'y' as core::ffi::c_char; 256], ..Default::default() };
+            let mut url = String::from("https://example.com");
+            assert!(ui.url_set_params(&mut url, &[off]));
+            assert_eq!(url, "https://example.com");
+        });
+    }
+
+    #[test]
+    fn log_get_reads_a_buffer_cui_initialized() {
+        let mut buf = ffi::cui_log_buffer::default();
+        let mut lines = [ffi::cui_log_line::default(); 8];
+        let mut text = vec![0u8; 1024];
+        // SAFETY: the buffer, its line array and its text storage all outlive the calls.
+        unsafe {
+            ffi::cui_log_init(&mut buf, lines.as_mut_ptr(), 8, text.as_mut_ptr() as *mut core::ffi::c_char, 1024);
+            ffi::cui_log_append_text(&mut buf, ffi::CUI_LOG_INFO, 1.0, c"hello log".as_ptr(), -1);
+        }
+        let (line, s) = unsafe { crate::log_get(&buf, 0) }.expect("the line is there");
+        assert_eq!(s, "hello log");
+        assert_eq!(line.len, 9);
+        assert!(unsafe { crate::log_get(&buf, 1) }.is_none());
+    }
 }

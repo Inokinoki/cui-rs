@@ -158,15 +158,7 @@ impl<'a> Ui<'a> {
     }
 
     /// cui_card_stack_begin
-    ///
-    /// # Safety
-    ///
-    /// C reads the pointers inside `opts` as they stand: every pointer
-    /// must be null (the zeroed struct's "option off") or point at memory
-    /// that stays valid as long as C reads it — through this call at
-    /// least, and through the draw for the widgets that keep paint data
-    /// (see the crate docs).
-    pub unsafe fn card_stack_begin(&self, id: impl AsRef<str>, count: i32, opts: &ffi::cui_card_stack_opts) {
+    pub fn card_stack_begin(&self, id: impl AsRef<str>, count: i32, opts: &ffi::cui_card_stack_opts) {
         unsafe { ffi::cui_card_stack_begin(self.ctx, self.arena.cstr(id.as_ref()), count, opts) }
     }
 
@@ -331,7 +323,7 @@ impl<'a> Ui<'a> {
     ///
     /// # Safety
     ///
-    /// C reads the pointers inside `files`, `opts` as they stand: every pointer
+    /// C reads the pointers inside `files` as they stand: every pointer
     /// must be null (the zeroed struct's "option off") or point at memory
     /// that stays valid as long as C reads it — through this call at
     /// least, and through the draw for the widgets that keep paint data
@@ -346,15 +338,7 @@ impl<'a> Ui<'a> {
     }
 
     /// Returns true when the crop changed.
-    ///
-    /// # Safety
-    ///
-    /// C reads the pointers inside `opts` as they stand: every pointer
-    /// must be null (the zeroed struct's "option off") or point at memory
-    /// that stays valid as long as C reads it — through this call at
-    /// least, and through the draw for the widgets that keep paint data
-    /// (see the crate docs).
-    pub unsafe fn cropper(&self, id: impl AsRef<str>, tex: usize, image_w: i32, image_h: i32, crop: &mut ffi::cui_rect, opts: &ffi::cui_cropper_opts) -> bool {
+    pub fn cropper(&self, id: impl AsRef<str>, tex: usize, image_w: i32, image_h: i32, crop: &mut ffi::cui_rect, opts: &ffi::cui_cropper_opts) -> bool {
         unsafe { ffi::cui_cropper_ex(self.ctx, self.arena.cstr(id.as_ref()), tex, image_w, image_h, crop, opts) }
     }
 
@@ -418,15 +402,7 @@ impl<'a> Ui<'a> {
     }
 
     /// cui_diff_view_rows
-    ///
-    /// # Safety
-    ///
-    /// C reads the pointers inside `rows` as they stand: every pointer
-    /// must be null (the zeroed struct's "option off") or point at memory
-    /// that stays valid as long as C reads it — through this call at
-    /// least, and through the draw for the widgets that keep paint data
-    /// (see the crate docs).
-    pub unsafe fn diff_view_rows(&self, id: impl AsRef<str>, rows: &mut [ffi::cui_diff_row], first: i32) -> i32 {
+    pub fn diff_view_rows(&self, id: impl AsRef<str>, rows: &mut [ffi::cui_diff_row], first: i32) -> i32 {
         unsafe { ffi::cui_diff_view_rows(self.ctx, self.arena.cstr(id.as_ref()), rows.as_mut_ptr(), first, rows.len() as c_int) }
     }
 
@@ -599,7 +575,7 @@ impl<'a> Ui<'a> {
     ///
     /// # Safety
     ///
-    /// C reads the pointers inside `spans`, `opts` as they stand: every pointer
+    /// C reads the pointers inside `spans` as they stand: every pointer
     /// must be null (the zeroed struct's "option off") or point at memory
     /// that stays valid as long as C reads it — through this call at
     /// least, and through the draw for the widgets that keep paint data
@@ -639,7 +615,7 @@ impl<'a> Ui<'a> {
     ///
     /// # Safety
     ///
-    /// C reads the pointers inside `tasks`, `opts` as they stand: every pointer
+    /// C reads the pointers inside `tasks` as they stand: every pointer
     /// must be null (the zeroed struct's "option off") or point at memory
     /// that stays valid as long as C reads it — through this call at
     /// least, and through the draw for the widgets that keep paint data
@@ -669,15 +645,7 @@ impl<'a> Ui<'a> {
     }
 
     /// cui_gradient_text_ex
-    ///
-    /// # Safety
-    ///
-    /// C reads the pointers inside `opts` as they stand: every pointer
-    /// must be null (the zeroed struct's "option off") or point at memory
-    /// that stays valid as long as C reads it — through this call at
-    /// least, and through the draw for the widgets that keep paint data
-    /// (see the crate docs).
-    pub unsafe fn gradient_text(&self, text: impl AsRef<str>, opts: &ffi::cui_gradient_text_opts) {
+    pub fn gradient_text(&self, text: impl AsRef<str>, opts: &ffi::cui_gradient_text_opts) {
         unsafe { ffi::cui_gradient_text_ex(self.ctx, self.arena.cstr(text.as_ref()), opts) }
     }
 
@@ -756,15 +724,7 @@ impl<'a> Ui<'a> {
     }
 
     /// cui_hover_card
-    ///
-    /// # Safety
-    ///
-    /// C reads the pointers inside `opts` as they stand: every pointer
-    /// must be null (the zeroed struct's "option off") or point at memory
-    /// that stays valid as long as C reads it — through this call at
-    /// least, and through the draw for the widgets that keep paint data
-    /// (see the crate docs).
-    pub unsafe fn hover_card(&mut self, id: impl AsRef<str>, opts: &ffi::cui_hover_card_opts, f: impl FnOnce(&mut Ui)) {
+    pub fn hover_card(&mut self, id: impl AsRef<str>, opts: &ffi::cui_hover_card_opts, f: impl FnOnce(&mut Ui)) {
         let shown = unsafe { ffi::cui_hover_card_begin(self.ctx, self.arena.cstr(id.as_ref()), opts) };
         if shown {
             self.scope(ffi::cui_hover_card_end, f);
@@ -790,15 +750,7 @@ impl<'a> Ui<'a> {
     }
 
     /// cui_image_ex
-    ///
-    /// # Safety
-    ///
-    /// C reads the pointers inside `opts` as they stand: every pointer
-    /// must be null (the zeroed struct's "option off") or point at memory
-    /// that stays valid as long as C reads it — through this call at
-    /// least, and through the draw for the widgets that keep paint data
-    /// (see the crate docs).
-    pub unsafe fn image(&self, tex: usize, opts: &ffi::cui_image_opts) {
+    pub fn image(&self, tex: usize, opts: &ffi::cui_image_opts) {
         unsafe { ffi::cui_image_ex(self.ctx, tex, opts) }
     }
 
@@ -808,15 +760,7 @@ impl<'a> Ui<'a> {
     }
 
     /// Returns true when the view changed.
-    ///
-    /// # Safety
-    ///
-    /// C reads the pointers inside `opts` as they stand: every pointer
-    /// must be null (the zeroed struct's "option off") or point at memory
-    /// that stays valid as long as C reads it — through this call at
-    /// least, and through the draw for the widgets that keep paint data
-    /// (see the crate docs).
-    pub unsafe fn image_viewer(&self, id: impl AsRef<str>, tex: usize, image_w: i32, image_h: i32, view: &mut ffi::cui_image_view, opts: &ffi::cui_image_viewer_opts) -> bool {
+    pub fn image_viewer(&self, id: impl AsRef<str>, tex: usize, image_w: i32, image_h: i32, view: &mut ffi::cui_image_view, opts: &ffi::cui_image_viewer_opts) -> bool {
         unsafe { ffi::cui_image_viewer_ex(self.ctx, self.arena.cstr(id.as_ref()), tex, image_w, image_h, view, opts) }
     }
 
@@ -861,15 +805,7 @@ impl<'a> Ui<'a> {
     }
 
     /// cui_inspector
-    ///
-    /// # Safety
-    ///
-    /// C reads the pointers inside `opts` as they stand: every pointer
-    /// must be null (the zeroed struct's "option off") or point at memory
-    /// that stays valid as long as C reads it — through this call at
-    /// least, and through the draw for the widgets that keep paint data
-    /// (see the crate docs).
-    pub unsafe fn inspector(&mut self, id: impl AsRef<str>, opts: &ffi::cui_inspector_opts, f: impl FnOnce(&mut Ui)) {
+    pub fn inspector(&mut self, id: impl AsRef<str>, opts: &ffi::cui_inspector_opts, f: impl FnOnce(&mut Ui)) {
         let shown = unsafe { ffi::cui_inspector_begin_ex(self.ctx, self.arena.cstr(id.as_ref()), opts) };
         if shown {
             self.scope(ffi::cui_inspector_end, f);
@@ -944,15 +880,7 @@ impl<'a> Ui<'a> {
     }
 
     /// cui_loader_ex
-    ///
-    /// # Safety
-    ///
-    /// C reads the pointers inside `opts` as they stand: every pointer
-    /// must be null (the zeroed struct's "option off") or point at memory
-    /// that stays valid as long as C reads it — through this call at
-    /// least, and through the draw for the widgets that keep paint data
-    /// (see the crate docs).
-    pub unsafe fn loader(&self, opts: &ffi::cui_loader_opts) {
+    pub fn loader(&self, opts: &ffi::cui_loader_opts) {
         unsafe { ffi::cui_loader_ex(self.ctx, opts) }
     }
 
@@ -960,7 +888,7 @@ impl<'a> Ui<'a> {
     ///
     /// # Safety
     ///
-    /// C reads the pointers inside `buf`, `opts` as they stand: every pointer
+    /// C reads the pointers inside `buf` as they stand: every pointer
     /// must be null (the zeroed struct's "option off") or point at memory
     /// that stays valid as long as C reads it — through this call at
     /// least, and through the draw for the widgets that keep paint data
@@ -970,15 +898,7 @@ impl<'a> Ui<'a> {
     }
 
     /// cui_markdown_ex
-    ///
-    /// # Safety
-    ///
-    /// C reads the pointers inside `opts` as they stand: every pointer
-    /// must be null (the zeroed struct's "option off") or point at memory
-    /// that stays valid as long as C reads it — through this call at
-    /// least, and through the draw for the widgets that keep paint data
-    /// (see the crate docs).
-    pub unsafe fn markdown(&self, id: impl AsRef<str>, text: impl AsRef<str>, opts: &ffi::cui_markdown_opts) -> ffi::cui_markdown_result {
+    pub fn markdown(&self, id: impl AsRef<str>, text: impl AsRef<str>, opts: &ffi::cui_markdown_opts) -> ffi::cui_markdown_result {
         unsafe { ffi::cui_markdown_ex(self.ctx, self.arena.cstr(id.as_ref()), self.arena.cstr(text.as_ref()), opts) }
     }
 
@@ -1062,15 +982,7 @@ impl<'a> Ui<'a> {
     }
 
     /// cui_node_editor_begin_ex
-    ///
-    /// # Safety
-    ///
-    /// C reads the pointers inside `opts` as they stand: every pointer
-    /// must be null (the zeroed struct's "option off") or point at memory
-    /// that stays valid as long as C reads it — through this call at
-    /// least, and through the draw for the widgets that keep paint data
-    /// (see the crate docs).
-    pub unsafe fn node_editor_begin(&self, id: impl AsRef<str>, view: &mut ffi::cui_node_view, opts: &ffi::cui_node_editor_opts) -> bool {
+    pub fn node_editor_begin(&self, id: impl AsRef<str>, view: &mut ffi::cui_node_view, opts: &ffi::cui_node_editor_opts) -> bool {
         unsafe { ffi::cui_node_editor_begin_ex(self.ctx, self.arena.cstr(id.as_ref()), view, opts) }
     }
 
@@ -1113,7 +1025,7 @@ impl<'a> Ui<'a> {
     ///
     /// # Safety
     ///
-    /// C reads the pointers inside `np`, `opts` as they stand: every pointer
+    /// C reads the pointers inside `np` as they stand: every pointer
     /// must be null (the zeroed struct's "option off") or point at memory
     /// that stays valid as long as C reads it — through this call at
     /// least, and through the draw for the widgets that keep paint data
@@ -1138,15 +1050,7 @@ impl<'a> Ui<'a> {
     }
 
     /// cui_popover
-    ///
-    /// # Safety
-    ///
-    /// C reads the pointers inside `opts` as they stand: every pointer
-    /// must be null (the zeroed struct's "option off") or point at memory
-    /// that stays valid as long as C reads it — through this call at
-    /// least, and through the draw for the widgets that keep paint data
-    /// (see the crate docs).
-    pub unsafe fn popover(&mut self, id: impl AsRef<str>, opts: &ffi::cui_popover_opts, f: impl FnOnce(&mut Ui)) {
+    pub fn popover(&mut self, id: impl AsRef<str>, opts: &ffi::cui_popover_opts, f: impl FnOnce(&mut Ui)) {
         let shown = unsafe { ffi::cui_popover_begin(self.ctx, self.arena.cstr(id.as_ref()), opts) };
         if shown {
             self.scope(ffi::cui_popover_end, f);
@@ -1190,7 +1094,7 @@ impl<'a> Ui<'a> {
     ///
     /// # Safety
     ///
-    /// C reads the pointers inside `diags`, `opts` as they stand: every pointer
+    /// C reads the pointers inside `diags` as they stand: every pointer
     /// must be null (the zeroed struct's "option off") or point at memory
     /// that stays valid as long as C reads it — through this call at
     /// least, and through the draw for the widgets that keep paint data
@@ -1401,15 +1305,7 @@ impl<'a> Ui<'a> {
     }
 
     /// Text with a highlight sweeping across it, for "Thinking..." states.
-    ///
-    /// # Safety
-    ///
-    /// C reads the pointers inside `opts` as they stand: every pointer
-    /// must be null (the zeroed struct's "option off") or point at memory
-    /// that stays valid as long as C reads it — through this call at
-    /// least, and through the draw for the widgets that keep paint data
-    /// (see the crate docs).
-    pub unsafe fn shimmer_text(&self, text: impl AsRef<str>, opts: &ffi::cui_text_fx_opts) {
+    pub fn shimmer_text(&self, text: impl AsRef<str>, opts: &ffi::cui_text_fx_opts) {
         unsafe { ffi::cui_shimmer_text_ex(self.ctx, self.arena.cstr(text.as_ref()), opts) }
     }
 
@@ -1417,7 +1313,7 @@ impl<'a> Ui<'a> {
     ///
     /// # Safety
     ///
-    /// C reads the pointers inside `combo`, `opts` as they stand: every pointer
+    /// C reads the pointers inside `opts` as they stand: every pointer
     /// must be null (the zeroed struct's "option off") or point at memory
     /// that stays valid as long as C reads it — through this call at
     /// least, and through the draw for the widgets that keep paint data
@@ -1445,15 +1341,7 @@ impl<'a> Ui<'a> {
     }
 
     /// cui_skeleton
-    ///
-    /// # Safety
-    ///
-    /// C reads the pointers inside `width` as they stand: every pointer
-    /// must be null (the zeroed struct's "option off") or point at memory
-    /// that stays valid as long as C reads it — through this call at
-    /// least, and through the draw for the widgets that keep paint data
-    /// (see the crate docs).
-    pub unsafe fn skeleton(&self, width: ffi::cui_size, height: f32) {
+    pub fn skeleton(&self, width: ffi::cui_size, height: f32) {
         unsafe { ffi::cui_skeleton(self.ctx, width, height) }
     }
 
@@ -1490,15 +1378,7 @@ impl<'a> Ui<'a> {
     }
 
     /// cui_spotlight
-    ///
-    /// # Safety
-    ///
-    /// C reads the pointers inside `opts` as they stand: every pointer
-    /// must be null (the zeroed struct's "option off") or point at memory
-    /// that stays valid as long as C reads it — through this call at
-    /// least, and through the draw for the widgets that keep paint data
-    /// (see the crate docs).
-    pub unsafe fn spotlight(&mut self, id: impl AsRef<str>, opts: &ffi::cui_spotlight_opts, f: impl FnOnce(&mut Ui)) {
+    pub fn spotlight(&mut self, id: impl AsRef<str>, opts: &ffi::cui_spotlight_opts, f: impl FnOnce(&mut Ui)) {
         unsafe { ffi::cui_spotlight_begin(self.ctx, self.arena.cstr(id.as_ref()), opts) };
             self.scope(ffi::cui_spotlight_end, f);
     }
@@ -1601,7 +1481,7 @@ impl<'a> Ui<'a> {
     ///
     /// # Safety
     ///
-    /// C reads the pointers inside `items`, `opts` as they stand: every pointer
+    /// C reads the pointers inside `items` as they stand: every pointer
     /// must be null (the zeroed struct's "option off") or point at memory
     /// that stays valid as long as C reads it — through this call at
     /// least, and through the draw for the widgets that keep paint data
@@ -1627,7 +1507,7 @@ impl<'a> Ui<'a> {
     ///
     /// # Safety
     ///
-    /// C reads the pointers inside `items`, `opts` as they stand: every pointer
+    /// C reads the pointers inside `items` as they stand: every pointer
     /// must be null (the zeroed struct's "option off") or point at memory
     /// that stays valid as long as C reads it — through this call at
     /// least, and through the draw for the widgets that keep paint data
@@ -1637,15 +1517,7 @@ impl<'a> Ui<'a> {
     }
 
     /// Words fade and rise into place one after another, when first shown and again whenever the text changes.
-    ///
-    /// # Safety
-    ///
-    /// C reads the pointers inside `opts` as they stand: every pointer
-    /// must be null (the zeroed struct's "option off") or point at memory
-    /// that stays valid as long as C reads it — through this call at
-    /// least, and through the draw for the widgets that keep paint data
-    /// (see the crate docs).
-    pub unsafe fn text_reveal(&self, id: impl AsRef<str>, text: impl AsRef<str>, opts: &ffi::cui_text_fx_opts) {
+    pub fn text_reveal(&self, id: impl AsRef<str>, text: impl AsRef<str>, opts: &ffi::cui_text_fx_opts) {
         unsafe { ffi::cui_text_reveal_ex(self.ctx, self.arena.cstr(id.as_ref()), self.arena.cstr(text.as_ref()), opts) }
     }
 
@@ -1681,7 +1553,7 @@ impl<'a> Ui<'a> {
     ///
     /// # Safety
     ///
-    /// C reads the pointers inside `series`, `opts` as they stand: every pointer
+    /// C reads the pointers inside `series` as they stand: every pointer
     /// must be null (the zeroed struct's "option off") or point at memory
     /// that stays valid as long as C reads it — through this call at
     /// least, and through the draw for the widgets that keep paint data
@@ -1865,7 +1737,7 @@ impl<'a> Ui<'a> {
     ///
     /// # Safety
     ///
-    /// C reads the pointers inside `services`, `opts` as they stand: every pointer
+    /// C reads the pointers inside `services` as they stand: every pointer
     /// must be null (the zeroed struct's "option off") or point at memory
     /// that stays valid as long as C reads it — through this call at
     /// least, and through the draw for the widgets that keep paint data
@@ -1907,15 +1779,7 @@ impl<'a> Ui<'a> {
     }
 
     /// cui_waveform_ex
-    ///
-    /// # Safety
-    ///
-    /// C reads the pointers inside `opts` as they stand: every pointer
-    /// must be null (the zeroed struct's "option off") or point at memory
-    /// that stays valid as long as C reads it — through this call at
-    /// least, and through the draw for the widgets that keep paint data
-    /// (see the crate docs).
-    pub unsafe fn waveform(&self, id: impl AsRef<str>, peaks: &[f32], progress: &mut f32, opts: &ffi::cui_waveform_opts) -> bool {
+    pub fn waveform(&self, id: impl AsRef<str>, peaks: &[f32], progress: &mut f32, opts: &ffi::cui_waveform_opts) -> bool {
         unsafe { ffi::cui_waveform_ex(self.ctx, self.arena.cstr(id.as_ref()), peaks.as_ptr(), peaks.len() as c_int, progress, opts) }
     }
 
@@ -1923,7 +1787,7 @@ impl<'a> Ui<'a> {
     ///
     /// # Safety
     ///
-    /// C reads the pointers inside `events`, `opts` as they stand: every pointer
+    /// C reads the pointers inside `events` as they stand: every pointer
     /// must be null (the zeroed struct's "option off") or point at memory
     /// that stays valid as long as C reads it — through this call at
     /// least, and through the draw for the widgets that keep paint data
